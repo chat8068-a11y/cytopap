@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-<title>CytoPAP System v111 — Cervical Cytology Lab Management</title>
+<title>CytoPAP System v112 — Cervical Cytology Lab Management</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <style>
@@ -259,7 +259,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
         <div class="sub">Cervical Cytology<br>Lab Management</div>
       </div>
     </div>
-    <span class="ver" id="ver-badge">v111 — Bethesda 2001 / 2014 🔒</span>
+    <span class="ver" id="ver-badge">v112 — Bethesda 2001 / 2014 🔒</span>
   </div>
   <nav class="nav">
     <button class="nav-btn active" onclick="showPage('form')" id="nb-form">
@@ -302,7 +302,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
 <div class="sb-foot">
     <div>ThinPrep PAP / SurePath</div>
     <div>HPV DNA Genotype Testing</div>
-    <div style="margin-top:6px;opacity:.4" id="ver-foot">v111 — CytoPAP System</div>
+    <div style="margin-top:6px;opacity:.4" id="ver-foot">v112 — CytoPAP System</div>
   </div>
 </aside>
 
@@ -375,7 +375,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
         </div>
         <div class="field">
           <label>วันที่เก็บส่งตรวจ</label>
-          <input id="f-dc" type="date" onchange="updateLotBanner()">
+          <input id="f-dc" type="date" onchange="onDcChange()">
         </div>
         <div class="field">
           <label>วันที่รายงานผล</label>
@@ -396,7 +396,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
               <span class="arrow">▶</span> ถัดไป: <strong id="next-no">—</strong>
             </div>
           </div>
-          <div class="hint">กรอกเองหรือกดปุ่มขวาเพื่อรับเลขต่อจากผลล่าสุดโดยอัตโนมัติ</div>
+          <div class="hint" id="cyto-year-hint">กรอกเองหรือกดปุ่มขวาเพื่อรับเลขถัดไปของปีนี้</div>
         </div>
         <div class="field">
           <label>ราคาค่าตรวจ (บาท) <span style="font-size:11px;color:#1a7a3c;font-weight:400">— auto fill อัตโนมัติ ✓</span></label>
@@ -786,7 +786,11 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
   <div class="card">
     <div class="card-head">🔍 ระบุช่วงหมายเลข CYTO LOHY</div>
     <div class="card-body">
-      <div class="grid g3">
+      <div class="grid g4">
+        <div class="field">
+          <label>ปีของเลข (ค.ศ.)</label>
+          <select id="batch-year"></select>
+        </div>
         <div class="field">
           <label>CYTO No. เริ่มต้น</label>
           <input id="batch-from" type="number" placeholder="เช่น 400" min="1">
@@ -1429,7 +1433,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
 // ══════════════════════════════════════════════════
 // CytoPAP System — JSONBin Cloud Sync Edition
 // ══════════════════════════════════════════════════
-var APP_VERSION = 'v111';   // ⬅️ แก้เลขเวอร์ชันที่นี่ที่เดียว — จุดอื่นอัปเดตตามอัตโนมัติ
+var APP_VERSION = 'v112';   // ⬅️ แก้เลขเวอร์ชันที่นี่ที่เดียว — จุดอื่นอัปเดตตามอัตโนมัติ
 document.addEventListener('DOMContentLoaded', function(){
   try{
     document.title = document.title.replace(/v\d+/, APP_VERSION);
@@ -1760,7 +1764,7 @@ function auditLog(action, rec, detail){
       ts: new Date().toISOString(),
       user: currentUser(),
       action: action,                         // create | edit | delete | restore
-      cyto: (rec && rec.cyto) || '',
+      cyto: (rec && cytoDisp(rec)) || '',
       name: (rec && rec.name) || '',
       rid:  (rec && rec._id) || '',
       detail: detail || ''
@@ -1829,7 +1833,7 @@ function exportAudit(){
 // สแกนหาข้อมูลผิดปกติที่อาจซ่อนอยู่ — เกิดจากบทเรียน CYTO 759
 function runIntegrityCheck(){
   var issues = { hpvOnlyWithPap:[], papOnlyWithHpv:[], staleHpvData:[], stalePapData:[],
-                 dupCyto:[], noDate:[], noClinic:[], noPrice:[], noCyto:[] };
+                 dupCyto:[], noDate:[], noClinic:[], noPrice:[], noCyto:[], oddYear:[] };
 
   // แยก 2 ระดับให้ชัด — เดิมผมรวมกันแล้วรายงานเกินจริง
   //   🔴 "แสดงผลผิดให้คนเห็นจริง"  ← อันตราย
@@ -1864,11 +1868,21 @@ function runIntegrityCheck(){
     if(!(r.clinic||'').trim()) issues.noClinic.push(r);
     if(!r.price || parseFloat(r.price)<=0) issues.noPrice.push(r);
     if(!r.cyto) issues.noCyto.push(r);
+    // ปีของวันที่เก็บส่งตรวจไม่ตรงปีที่บันทึกข้อมูลจริง (อาจพิมพ์ปีผิด) — สำคัญเพราะเลข CYTO นับรายปีตามวันที่นี้
+    var _cy=cytoYear(r);
+    if(_cy && r.savedAt){
+      var _sd=new Date(r.savedAt);
+      if(!isNaN(_sd)){
+        var _sy=_ymdYear(thaiYMD(_sd)), _sm=parseInt(thaiYMD(_sd).slice(5,7));
+        var _catchUp=(_cy===_sy-1 && _sm<=2);   // คีย์ข้อมูลปลายปีก่อนในช่วง ม.ค.–ก.พ. เป็นเรื่องปกติ
+        if(_cy!==_sy && !_catchUp) issues.oddYear.push(r);
+      }
+    }
   });
 
   // 3) เลข CYTO ซ้ำ (M3 — เกิดได้เมื่อ 2 เครื่องบันทึกพร้อมกัน)
   var byCyto={};
-  REC.forEach(function(r){ if(!r.cyto) return; var k=String(r.cyto); (byCyto[k]=byCyto[k]||[]).push(r); });
+  REC.forEach(function(r){ if(!r.cyto) return; var k=cytoKey(r); (byCyto[k]=byCyto[k]||[]).push(r); });
   Object.keys(byCyto).forEach(function(k){ if(byCyto[k].length>1) issues.dupCyto.push({cyto:k, recs:byCyto[k]}); });
 
   return issues;
@@ -2013,10 +2027,10 @@ function renderIntegrity(){
   var nowWrong  = I.dupCyto.length;                                    // ผิดจริง ณ ตอนนี้
   var pastWrong = I.hpvOnlyWithPap.length + I.papOnlyWithHpv.length;   // เคยแสดงผิดก่อน v74
   var junk      = I.staleHpvData.length + I.stalePapData.length;       // ไม่เคยแสดงผลเลย
-  var incomplete= I.noDate.length + I.noClinic.length + I.noPrice.length + I.noCyto.length;
+  var incomplete= I.noDate.length + I.noClinic.length + I.noPrice.length + I.noCyto.length + I.oddYear.length;
   var total     = nowWrong + pastWrong + junk + incomplete;
 
-  function names(arr,n){ n=n||8; return arr.slice(0,n).map(function(r){return 'No.'+eh(r.cyto||'-')+' '+eh(r.name||'-');}).join(' · ') + (arr.length>n?' … และอีก '+(arr.length-n)+' ราย':''); }
+  function names(arr,n){ n=n||8; return arr.slice(0,n).map(function(r){return 'No.'+eh(cytoDisp(r)||'-')+' '+eh(r.name||'-');}).join(' · ') + (arr.length>n?' … และอีก '+(arr.length-n)+' ราย':''); }
   function card(sev,title,cnt,desc,detail){
     if(!cnt) return '';
     var c = sev==='high'?['#c0392b','#fdecea']:sev==='mid'?['#9a6700','#fff8e6']:['#6b7a99','#f0f4f8'];
@@ -2038,7 +2052,7 @@ function renderIntegrity(){
 
   html+=card('high','🔴 เลข CYTO ซ้ำ (ผิดอยู่ตอนนี้)', I.dupCyto.length,
     'เกิดเมื่อ 2 เครื่องบันทึกพร้อมกัน — <strong>ต้องแก้ให้ไม่ซ้ำด้วยมือ</strong>',
-    I.dupCyto.slice(0,10).map(function(d){ return 'No.'+eh(d.cyto)+' → '+d.recs.map(function(r){return eh(r.name||'-');}).join(' / '); }).join('<br>'));
+    I.dupCyto.slice(0,10).map(function(d){ return 'No.'+eh(cytoDisp(d.recs[0]))+' → '+d.recs.map(function(r){return eh(r.name||'-');}).join(' / '); }).join('<br>'));
 
   if(pastWrong){
     html+='<div style="border-left:5px solid #9a6700;background:#fff8e6;padding:12px 14px;border-radius:8px;margin-bottom:10px">'+
@@ -2060,6 +2074,10 @@ function renderIntegrity(){
   html+=card('mid','🟠 ไม่มีชื่อคลินิก', I.noClinic.length, 'ถูกจัดเป็น "(ไม่ระบุคลินิก)" ในใบแจ้งหนี้', names(I.noClinic));
   html+=card('low','🟡 ไม่มีราคา', I.noPrice.length, 'ยอดในใบแจ้งหนี้จะขาดไป', names(I.noPrice));
   html+=card('low','🟡 ไม่มีเลข CYTO', I.noCyto.length, 'ค้นหาและอ้างอิงไม่ได้', names(I.noCyto));
+  html+=card('mid','🟠 ปีของวันที่เก็บส่งตรวจไม่ตรงปีที่บันทึกข้อมูล', I.oddYear.length,
+    'เลข CYTO นับใหม่ทุกต้นปีตาม<strong>ปีของวันที่เก็บส่งตรวจ</strong> — ถ้าพิมพ์ปีผิด เลขจะไปอยู่ผิดปีและการเช็กเลขซ้ำอาจพลาด <strong>ควรตรวจและแก้วันที่ให้ถูกก่อนสิ้นปี</strong>',
+    I.oddYear.slice(0,8).map(function(r){ return 'No.'+eh(cytoDisp(r)||'-')+' '+eh(r.name||'-')+' · เก็บ '+eh(r.dc||r.dr||'-')+' · บันทึก '+eh(thaiYMD(new Date(r.savedAt))); }).join('<br>')+
+    (I.oddYear.length>8?'<br>… และอีก '+(I.oddYear.length-8)+' ราย':''));
 
   if(junk){
     html+=card('low','🟡 ค่าค้างในฐานข้อมูล (ไม่เคยแสดงผลเลย)', junk,
@@ -2276,13 +2294,92 @@ function getClinicInfo(name){
   });
   return found;
 }
-function getNextNo(){
-  if(!REC.length) return 1;
-  var nums=REC.map(function(r){return parseInt(r.cyto)||0}).filter(function(n){return n>0});
-  return nums.length?Math.max.apply(null,nums)+1:1;
+// ═══ เลข CYTO รายปี ═══════════════════════════════════════════════
+// เลข CYTO นับใหม่เป็น 1 ทุกวันที่ 1 ม.ค. โดย "ปีของเลข" = ปีของวันที่เก็บส่งตรวจ (dc)
+// ไม่มีฟิลด์ใหม่ ไม่แปลงข้อมูลเดิม: ค่าที่เก็บ (r.cyto) ยังเป็นตัวเลขล้วนเหมือนเดิม ปีคำนวณจากวันที่ตอนอ่าน
+// ก่อนปีใหม่ ทุกรายการอยู่ปีเดียวกัน ระบบจึงทำงานเหมือนเดิมทุกประการ
+var CYTO_SUFFIX_FROM = 2027;   // ตั้งแต่ปีนี้ขึ้นไปแสดง "เลข/ปี ค.ศ." เช่น 1/2027 — ปีก่อนหน้าคงรูปแบบเดิม (ไม่แก้เอกสารที่ออกไปแล้ว)
+function thaiYMD(dt){   // วันที่ตามเวลาไทย (UTC+7) รูปแบบ YYYY-MM-DD — ห้ามใช้ toISOString() เพราะเป็น UTC (00:00-07:00 น. จะได้วันเมื่อวาน)
+  dt = dt || new Date();
+  var t = new Date(dt.getTime() + 7*3600*1000);
+  return t.getUTCFullYear()+'-'+('0'+(t.getUTCMonth()+1)).slice(-2)+'-'+('0'+t.getUTCDate()).slice(-2);
 }
-function updateNextNo(){ var el=document.getElementById('next-no'); if(el) el.textContent=getNextNo(); }
-function fillNextNo(){ document.getElementById('f-cyto').value=getNextNo(); }
+function thaiYear(){ return parseInt(thaiYMD().slice(0,4)); }
+function _ymdYear(s){   // 'YYYY-MM-DD' → ปี ค.ศ. (รองรับ พ.ศ. ถ้าเผลอเก็บเป็น 25xx)
+  if(!s) return null;
+  var y=parseInt(String(s).slice(0,4)); if(!y) return null;
+  if(y>2400) y-=543;
+  return (y>=1900 && y<=2200) ? y : null;
+}
+var _cyCache = (typeof WeakMap!=='undefined') ? new WeakMap() : null;   // ทำให้เรียงข้อมูลหลักหมื่นรายยังเร็ว
+function cytoYear(r){   // ปีของเลข = ปีของวันที่เก็บส่งตรวจ → (ไม่มี) วันที่รายงาน → (ไม่มี) ปีที่บันทึกข้อมูลจริง
+  if(!r) return null;
+  var c = _cyCache && _cyCache.get(r);
+  if(c && c[0]===r.dc && c[1]===r.dr && c[2]===r.savedAt) return c[3];
+  var y = _ymdYear(r.dc) || _ymdYear(r.dr);
+  if(!y && r.savedAt){ var sd=new Date(r.savedAt); if(!isNaN(sd)) y=_ymdYear(thaiYMD(sd)); }
+  y = y || null;
+  if(_cyCache && typeof r==='object') _cyCache.set(r,[r.dc,r.dr,r.savedAt,y]);
+  return y;
+}
+function cytoNum(r){ return parseInt(r && r.cyto) || 0; }
+function cytoKey(r, fbYear){   // กุญแจเช็กเลขซ้ำ = ปี + เลข (เลข 1 ปี 2026 ≠ เลข 1 ปี 2027)
+  var c = (r && r.cyto!=null) ? String(r.cyto).trim() : '';
+  return (cytoYear(r) || fbYear || 0) + '/' + c;
+}
+function cytoDisp(r){   // ข้อความเลขที่แสดงให้คนเห็น: ปี >= CYTO_SUFFIX_FROM แสดง เลข/ปี
+  var c = (r && r.cyto!=null) ? String(r.cyto) : '';
+  var y = cytoYear(r);
+  return (c && y && y>=CYTO_SUFFIX_FROM) ? (c+'/'+y) : c;
+}
+function cytoCmp(a,b){   // เรียงปีก่อน แล้วค่อยเลข (น้อย→มาก)
+  var ya=cytoYear(a)||0, yb=cytoYear(b)||0;
+  if(ya!==yb) return ya-yb;
+  return cytoNum(a)-cytoNum(b);
+}
+function cytoCmpDesc(a,b){ return cytoCmp(b,a); }
+function _formYear(){ var dc=document.getElementById('f-dc'); return _ymdYear(dc && dc.value) || thaiYear(); }
+function getNextNo(yr){   // เลขถัดไป = เลขสูงสุดของ "ปีนั้น" + 1 (ปีใหม่ไม่มีเลขเลย → 1)
+  yr = yr || _formYear();
+  var max=0;
+  REC.forEach(function(r){ if(cytoYear(r)===yr){ var n=cytoNum(r); if(n>max) max=n; } });
+  return max+1;
+}
+function updateNextNo(){
+  var el=document.getElementById('next-no'); if(el) el.textContent=getNextNo();
+  var h=document.getElementById('cyto-year-hint');
+  if(h){
+    var y=_formYear();
+    h.innerHTML='ลำดับปี <strong>'+y+'</strong> (ตามวันที่เก็บส่งตรวจ) · นับเลข 1 ใหม่ทุกต้นปี'+
+      (y>=CYTO_SUFFIX_FROM?' · ใบรายงานแสดงเป็น <strong>เลข/'+y+'</strong>':'')+
+      '<br>กรอกเองหรือกดปุ่มขวาเพื่อรับเลขถัดไปของปีนี้';
+  }
+}
+function fillNextNo(){
+  var v=getNextNo(); document.getElementById('f-cyto').value=v; window._autoCyto=String(v); updateNextNo();
+}
+// ถ้าเลขในช่องยังเป็นเลขที่ระบบเติมให้เอง (ผู้ใช้ไม่ได้พิมพ์แก้) → เติมใหม่ตามปีของวันที่ที่เปลี่ยน
+function refreshAutoCyto(){
+  if(window._editingId) return;
+  var fc=document.getElementById('f-cyto'); if(!fc) return;
+  if(!fc.value || fc.value===String(window._autoCyto||'')){
+    var v=getNextNo(); fc.value=v; window._autoCyto=String(v);
+  }
+}
+function onDcChange(){ updateLotBanner(); refreshAutoCyto(); updateNextNo(); }
+// เตือนเมื่อปีของวันที่เก็บส่งตรวจต่างจากปีปัจจุบัน (กันพิมพ์ปีผิด เพราะเลขนับตามปีนี้) — ถามครั้งเดียวต่อปีต่อรอบการใช้งาน
+function confirmCytoYear(d, orig){
+  var cy=cytoYear(d), ty=thaiYear();
+  if(!cy || cy===ty) return true;
+  if(orig && cytoYear(orig)===cy) return true;            // แก้ไขรายการเดิมโดยไม่ได้เปลี่ยนปี
+  window._yearOK = window._yearOK || {};
+  if(window._yearOK[cy]) return true;                     // ยืนยันปีนี้แล้ว (คีย์ย้อนหลังทั้งล็อต ไม่ต้องถามทุกราย)
+  var ok=confirm('⚠️ วันที่เก็บส่งตรวจเป็นปี '+cy+' แต่ตอนนี้เป็นปี '+ty+'\n\n'+
+    'เลข CYTO จะนับในลำดับ "ปี '+cy+'" (เลข '+cytoDisp(d)+')\n'+
+    'ถ้าพิมพ์ปีผิด ให้กดยกเลิกแล้วแก้วันที่\nถ้าคีย์ข้อมูลย้อนหลังจริง กดตกลง');
+  if(ok) window._yearOK[cy]=true;
+  return ok;
+}
 // ป๊อปอัปประวัติเมื่อกรอกชื่อซ้ำกับคนไข้เดิม
 function checkNameHistory(name){
   name=(name||'').trim();
@@ -2291,13 +2388,13 @@ function checkNameHistory(name){
     return (r.name||'').trim()===name && String(r._id||'')!==String(window._editingId||'__none__');
   });
   if(!matches.length){ return; }
-  matches.sort(function(a,b){return (parseInt(b.cyto)||0)-(parseInt(a.cyto)||0);});
+  matches.sort(cytoCmpDesc);
   var rows=matches.map(function(r){
     var risk=isHighRisk(r)?' <span style="background:#c0392b;color:#fff;font-size:10px;padding:1px 6px;border-radius:20px">⚠</span>':'';
     var papTxt=isHpvOnlyRec(r)?'ไม่ได้ตรวจ PAP':(r.cat==='Negative for Intraepithelial Lesion or Malignancy'?'Negative':(r.cat||'—'));
     var hpvTxt=hasHpvRec(r)?(' / HPV:'+eh(r.hr||'-')):'';
     return '<tr style="border-bottom:1px solid #eee">'+
-      '<td style="padding:7px 8px;font-weight:700;color:#1a3a6e;white-space:nowrap">'+eh(r.cyto)+risk+'</td>'+
+      '<td style="padding:7px 8px;font-weight:700;color:#1a3a6e;white-space:nowrap">'+eh(cytoDisp(r))+risk+'</td>'+
       '<td style="padding:7px 8px;white-space:nowrap">'+fd(r.dc||r.dr)+'</td>'+
       '<td style="padding:7px 8px;font-size:12px">'+eh(r.examLabel||r.examType||'-')+'</td>'+
       '<td style="padding:7px 8px;font-size:12px">'+eh(papTxt)+hpvTxt+'</td>'+
@@ -2521,13 +2618,13 @@ function editRec(id){
   var banner=document.getElementById('edit-banner');
   if(banner){
     banner.style.display='flex';
-    banner.querySelector('#edit-banner-text').textContent='✏️ กำลังแก้ไข No.'+rec.cyto+' — '+(rec.name||'');
+    banner.querySelector('#edit-banner-text').textContent='✏️ กำลังแก้ไข No.'+cytoDisp(rec)+' — '+(rec.name||'');
   }
   // เปลี่ยนข้อความปุ่มบันทึก
   var sb=document.getElementById('btn-save-label');
   if(sb) sb.textContent='บันทึกการแก้ไข';
   window.scrollTo(0,0);
-  toast('โหลดข้อมูล No.'+rec.cyto+' เข้าฟอร์มแล้ว — แก้ไขแล้วกดบันทึก');
+  toast('โหลดข้อมูล No.'+cytoDisp(rec)+' เข้าฟอร์มแล้ว — แก้ไขแล้วกดบันทึก');
 }
 function cancelEdit(){
   window._editingId=null;
@@ -2545,7 +2642,7 @@ function quickEdit(id){
   if(!rec){toast('ไม่พบข้อมูล','e');return;}
   window._qeId=String(id);
   // label
-  document.getElementById('qe-cyto-label').innerHTML='<strong>CYTO No. '+eh(rec.cyto)+'</strong> — '+eh(rec.name||'');
+  document.getElementById('qe-cyto-label').innerHTML='<strong>CYTO No. '+eh(cytoDisp(rec))+'</strong> — '+eh(rec.name||'');
   // fill clinic dropdown
   var cs=document.getElementById('qe-clinic');
   cs.innerHTML='<option value="">— เลือกคลินิก —</option>';
@@ -2627,8 +2724,8 @@ async function saveQuickEdit(){
   // sync ขึ้น Firebase — ถ้าไม่สำเร็จต้องเตือน ไม่ใช่เงียบ
   try{
     var _ok=await pushToJb();
-    if(!_ok) warnUnsynced(rec.cyto||'-');
-  }catch(e){ warnUnsynced(rec.cyto||'-'); }
+    if(!_ok) warnUnsynced(cytoDisp(rec)||'-');
+  }catch(e){ warnUnsynced(cytoDisp(rec)||'-'); }
 }
 function quickEditToFull(){
   var id=window._qeId;
@@ -2723,7 +2820,7 @@ function suggestFilename(d){
     hpv_prog:'HPV-prog',pap_prog:'PAP-prog',
     pap1:'PAP1',pap2:'PAP2',biopsy:'Biopsy'
   }[d.examType||'pap_hpv']||'PAP';
-  return 'CYTO'+(d.cyto||'')+'_'+(d.name||'report').replace(/\s+/g,'_')+'_'+dr+'_'+examShort;
+  return 'CYTO'+((cytoDisp(d)||'').replace('/','-'))+'_'+(d.name||'report').replace(/\s+/g,'_')+'_'+dr+'_'+examShort;
 }
 
 // ─── BUILD REPORT ─────────────────────────────────
@@ -2844,7 +2941,7 @@ function buildReport(d){
     '<table style="width:100%;border-collapse:collapse;margin-bottom:4pt">'+
       '<tr>'+
         '<td style="border:1px solid #000;padding:3pt 6pt;width:65%;font-size:12.5pt;font-weight:500"><b>Type of Specimen :&nbsp;</b>'+eh(d.sp)+'</td>'+
-        '<td style="border:1px solid #000;padding:3pt 6pt;text-align:center;font-size:12pt;font-weight:500">Cytologic No. '+eh(d.cyto)+'</td>'+
+        '<td style="border:1px solid #000;padding:3pt 6pt;text-align:center;font-size:12pt;font-weight:500">Cytologic No. '+eh(cytoDisp(d))+'</td>'+
       '</tr>'+
     '</table>'+
     // Method (PAP) — ซ่อนเมื่อ HPV Only (HPV-only ไม่มี PAP method)
@@ -3007,10 +3104,11 @@ async function _doSaveAndPrint(){
       window._editingId=null; return;
     }
     var orig=REC[idx];
+    if(!confirmCytoYear(d, orig)) return;   // เตือนถ้าวันที่เก็บส่งตรวจอยู่คนละปีกับปีปัจจุบัน (กันพิมพ์ปีผิด)
     // M5: โหมดแก้ไขเดิม "ไม่เช็คเลข CYTO ซ้ำ" → แก้เลขให้ชนกับรายการอื่นได้เงียบๆ
-    var _dupE=REC.find(function(r){ return String(r.cyto)===String(d.cyto) && String(r._id)!==String(orig._id); });
+    var _dupE=REC.find(function(r){ return cytoKey(r)===cytoKey(d,thaiYear()) && String(r._id)!==String(orig._id); });
     if(_dupE){
-      if(!confirm('⚠️ CYTO No. '+d.cyto+' ซ้ำกับรายการอื่นในระบบ\n(คนไข้: '+(_dupE.name||'-')+')\n\nยืนยันบันทึกด้วยเลขซ้ำหรือไม่?')) return;
+      if(!confirm('⚠️ CYTO No. '+cytoDisp(d)+' (ลำดับปี '+(cytoYear(d)||thaiYear())+') ซ้ำกับรายการอื่นในระบบ\n(คนไข้: '+(_dupE.name||'-')+')\n\nยืนยันบันทึกด้วยเลขซ้ำหรือไม่?')) return;
     }
     // เก็บรายการที่เปลี่ยนไว้ลง Audit Log
     var _chg=[];
@@ -3025,7 +3123,7 @@ async function _doSaveAndPrint(){
     d.editCount=(orig.editCount||0)+1;
     REC[idx]=d; saveLocal();
     auditLog('edit', d, _chg.length?_chg.join(' · '):'(ไม่มีการเปลี่ยนแปลงหลัก)');
-    var editedCyto=d.cyto;
+    var editedCyto=cytoDisp(d);
     window._editingId=null;
     var banner=document.getElementById('edit-banner'); if(banner) banner.style.display='none';
     var sbl=document.getElementById('btn-save-label'); if(sbl) sbl.textContent='บันทึก & พิมพ์ PDF';
@@ -3040,18 +3138,19 @@ async function _doSaveAndPrint(){
     return;
   }
   // ── โหมดเพิ่มใหม่ ──
-  var _dupe=REC.find(function(r){return String(r.cyto)===String(d.cyto);});
+  if(!confirmCytoYear(d, null)) return;   // เตือนถ้าวันที่เก็บส่งตรวจอยู่คนละปีกับปีปัจจุบัน (กันพิมพ์ปีผิด)
+  var _dupe=REC.find(function(r){return cytoKey(r)===cytoKey(d,thaiYear());});
   if(_dupe){
-    if(!confirm('⚠️ CYTO No. '+d.cyto+' นี้มีอยู่แล้วในระบบ\n(คนไข้: '+(_dupe.name||'-')+')\n\nถ้าเป็นคนละคน ควรใช้เลขที่ไม่ซ้ำเพื่อกันสับสน\nยืนยันบันทึกด้วยเลขซ้ำหรือไม่?')) return;
+    if(!confirm('⚠️ CYTO No. '+cytoDisp(d)+' (ลำดับปี '+(cytoYear(d)||thaiYear())+') นี้มีอยู่แล้วในระบบ\n(คนไข้: '+(_dupe.name||'-')+')\n\nถ้าเป็นคนละคน ควรใช้เลขที่ไม่ซ้ำเพื่อกันสับสน\nยืนยันบันทึกด้วยเลขซ้ำหรือไม่?')) return;
   }
   d._id=genId(); d.id=Date.now(); d.savedAt=new Date().toISOString();
   REC.unshift(d); saveLocal(); updateNextNo();
   _lotCount++;
-  toast('บันทึก "'+d.name+'" (No.'+d.cyto+') ในเครื่องแล้ว — กำลังซิงค์ขึ้น Cloud...');
+  toast('บันทึก "'+d.name+'" (No.'+cytoDisp(d)+') ในเครื่องแล้ว — กำลังซิงค์ขึ้น Cloud...');
   // M1: ไม่บอกว่า "สำเร็จ" จนกว่าจะยืนยันว่าขึ้น Cloud จริง — ถ้าไม่ขึ้นต้องเตือนดังๆ
   pushToJb().then(function(ok){
-    if(ok){ toast('✅ ซิงค์ No.'+d.cyto+' ขึ้น Cloud แล้ว','i',2500); }
-    else { warnUnsynced(d.cyto); }
+    if(ok){ toast('✅ ซิงค์ No.'+cytoDisp(d)+' ขึ้น Cloud แล้ว','i',2500); }
+    else { warnUnsynced(cytoDisp(d)); }
   });
   printDoc(d);   // เปิดตัวอย่างทันที — ผู้ใช้กดปุ่มพิมพ์เอง (iOS บล็อกการสั่งพิมพ์อัตโนมัติ)
   clearForm();
@@ -3111,14 +3210,14 @@ async function mergeAndPush(){
           map[k] = (tl >= tc) ? r : c;
         });
         var merged = Object.keys(map).map(function(k){ return map[k]; });
-        merged.sort(function(a,b){ return (parseInt(b.cyto)||0)-(parseInt(a.cyto)||0); });
+        merged.sort(cytoCmpDesc);
         REC = merged; saveLocal();
         // M3: 2 เครื่องอาจได้เลข CYTO เดียวกันถ้าบันทึกพร้อมกันตอนออฟไลน์ → ตรวจหลัง merge
         var seenC={}, dups=[];
         REC.forEach(function(r){
           if(!r.cyto) return;
-          var k=String(r.cyto);
-          if(seenC[k]) { if(dups.indexOf(k)===-1) dups.push(k); }
+          var k=cytoKey(r);
+          if(seenC[k]) { var lb=cytoDisp(r); if(dups.indexOf(lb)===-1) dups.push(lb); }
           seenC[k]=true;
         });
         if(dups.length){
@@ -3220,8 +3319,9 @@ function updateLotBanner(){
 function newLot(){
   var c=document.getElementById('f-clinic'); if(c) c.value='';
   var dc=document.getElementById('f-dc'), dr=document.getElementById('f-dr');
-  var today=new Date().toISOString().split('T')[0];
+  var today=thaiYMD();
   if(dc) dc.value=today; if(dr) dr.value=today;
+  refreshAutoCyto(); updateNextNo();
   _lotCount=0;
   updateLotBanner();
   toast('เริ่มล็อตใหม่ — เลือกคลินิกใหม่ได้เลย','i',3000);
@@ -3317,7 +3417,7 @@ async function sendPdfClinic(r){
   toast('⏳ กำลังสร้าง PDF...', 'i', 5000);
   try{
     var pdf=await _reportsToPdf([r]);
-    var fname=_safeName('CYTO'+(r.cyto||'')+'_'+(r.name||''))+'.pdf';
+    var fname=_safeName('CYTO'+(cytoDisp(r)||'')+'_'+(r.name||''))+'.pdf';
     var res=await _sharePdf(pdf.output('blob'), fname, 'ผลตรวจ '+(r.name||''));
     toast(res==='download'?'✅ ดาวน์โหลด PDF แล้ว — แนบส่ง LINE/อีเมลได้เลย':(res==='shared'?'✅ ส่ง PDF แล้ว':'ยกเลิกการส่ง'), 'i', 5000);
   }catch(e){
@@ -3330,13 +3430,13 @@ async function sendPdfClinic(r){
 async function sendBatchPdf(){
   var selected=[];
   document.querySelectorAll('.batch-cb:checked').forEach(function(cb){var ri=parseInt(cb.getAttribute('data-ri'));if(REC[ri])selected.push(REC[ri]);});
-  selected.sort(function(a,b){return(parseInt(a.cyto)||0)-(parseInt(b.cyto)||0);});
+  selected.sort(cytoCmp);
   if(!selected.length){ toast('กรุณาเลือกอย่างน้อย 1 รายการ','e'); return; }
   if(selected.length>20 && !confirm('เลือก '+selected.length+' ใบ — สร้าง PDF จำนวนมากอาจใช้เวลาสักครู่ ดำเนินการต่อ?')) return;
   toast('⏳ กำลังสร้าง PDF '+selected.length+' ใบ...', 'i', 8000);
   try{
     var pdf=await _reportsToPdf(selected);
-    var fname='CYTO_batch_'+selected.length+'ใบ_'+_safeName(selected[0].cyto+'-'+selected[selected.length-1].cyto)+'.pdf';
+    var fname='CYTO_batch_'+selected.length+'ใบ_'+_safeName(cytoDisp(selected[0])+'-'+cytoDisp(selected[selected.length-1]))+'.pdf';
     var res=await _sharePdf(pdf.output('blob'), fname, 'ผลตรวจ '+selected.length+' ใบ');
     toast(res==='download'?'✅ ดาวน์โหลด PDF รวม '+selected.length+' ใบแล้ว':(res==='shared'?'✅ ส่ง PDF แล้ว':'ยกเลิก'),'i',5000);
   }catch(e){
@@ -3347,13 +3447,13 @@ async function sendBatchPdf(){
 async function _unused_sendBatchPdf(){
   var selected=[];
   document.querySelectorAll('.batch-cb:checked').forEach(function(cb){var ri=parseInt(cb.getAttribute('data-ri'));if(REC[ri])selected.push(REC[ri]);});
-  selected.sort(function(a,b){return(parseInt(a.cyto)||0)-(parseInt(b.cyto)||0);});
+  selected.sort(cytoCmp);
   if(!selected.length){ toast('กรุณาเลือกอย่างน้อย 1 รายการ','e'); return; }
   if(selected.length>20 && !confirm('เลือก '+selected.length+' ใบ — การสร้าง PDF จำนวนมากอาจใช้เวลาสักครู่ ดำเนินการต่อ?')) return;
   toast('⏳ กำลังสร้าง PDF '+selected.length+' ใบ...', 'i', 8000);
   try{
     var pdf=await _reportsToPdf(selected);
-    var fname='CYTO_batch_'+selected.length+'ใบ_'+_safeName(selected[0].cyto+'-'+selected[selected.length-1].cyto)+'.pdf';
+    var fname='CYTO_batch_'+selected.length+'ใบ_'+_safeName(cytoDisp(selected[0])+'-'+cytoDisp(selected[selected.length-1]))+'.pdf';
     var res=await _sharePdf(pdf.output('blob'), fname, 'ผลตรวจ '+selected.length+' ใบ');
     toast(res==='download'?'✅ ดาวน์โหลด PDF รวม '+selected.length+' ใบแล้ว':(res==='shared'?'✅ ส่ง PDF แล้ว':'ยกเลิก'),'i',5000);
   }catch(e){
@@ -3437,11 +3537,11 @@ function clearForm(){
   var _sl=document.getElementById('btn-save-label'); if(_sl) _sl.textContent='บันทึก & พิมพ์ PDF';
   ['f-name','f-age','f-phone','f-price','f-cyto','f-rmk'].forEach(function(id){var el=document.getElementById(id);if(el)el.value=''});
   // คงคลินิก/แพทย์เดิมจากรายก่อนหน้า (ล็อตเดียวกันมักคลินิกเดียวกัน) — ไม่รีเซ็ต f-clinic
-  document.getElementById('f-cyto').value=getNextNo(); // เลข CYTO อัตโนมัติ (แก้ไขได้)
+  fillNextNo(); // เลข CYTO อัตโนมัติ นับตามปีของวันที่เก็บส่งตรวจ (แก้ไขได้)
   // ขึ้น "คุณ " นำหน้าช่องชื่อทุกราย (พิมพ์ต่อได้เลย)
   var _nm=document.getElementById('f-name'); if(_nm) _nm.value='คุณ ';
   // คงวันที่จากรายก่อนหน้า (ล็อตเดียวกันวันเดียวกัน) — ถ้าว่าง (รายแรก) ใช้วันนี้
-  var today=new Date().toISOString().split('T')[0];
+  var today=thaiYMD();
   var _dc=document.getElementById('f-dc'), _dr=document.getElementById('f-dr');
   if(_dc && !_dc.value) _dc.value=today;
   if(_dr && !_dr.value) _dr.value=today;
@@ -3501,7 +3601,7 @@ function renderRec(){
     indexed = indexed.filter(function(x){
       var r=x.rec;
       return (r.name||'').toLowerCase().includes(q)
-          || (r.cyto||'').toLowerCase().includes(q)
+          || cytoDisp(r).toLowerCase().includes(q)
           || (r.clinic||'').toLowerCase().includes(q)
           || (r.tel||'').includes(q)
           || (r.phone||'').includes(q);
@@ -3512,7 +3612,7 @@ function renderRec(){
     indexed = indexed.filter(function(x){ return passRecFilter(x.rec); });
   }
   // เรียงล่าสุดก่อน (CYTO No. สูงสุดอยู่บน)
-  indexed.sort(function(a,b){return (parseInt(b.rec.cyto)||0)-(parseInt(a.rec.cyto)||0);});
+  indexed.sort(function(a,b){return cytoCmpDesc(a.rec,b.rec);});
   var tb=document.getElementById('rec-body'); var em=document.getElementById('rec-empty');
   var cnt=document.getElementById('rec-count');
   if(cnt){
@@ -3539,7 +3639,7 @@ function renderRec(){
       '<button class="btn btn-gray btn-sm" onclick="printRec(\'' +eh(r._id)+ '\')">พิมพ์</button>'+
       (_ro?'':'<button class="btn btn-danger btn-sm" onclick="deleteRec(\'' +eh(r._id)+ '\')">ลบ</button>');
     return '<tr'+(hiRisk?' style="background:#fff5f5"':'')+'>'+
-      '<td><strong style="color:#1a3a6e;font-size:14px">'+eh(r.cyto)+'</strong>'+alertB+'</td>'+
+      '<td><strong style="color:#1a3a6e;font-size:14px">'+eh(cytoDisp(r))+'</strong>'+alertB+'</td>'+
       '<td>'+eh(r.name)+'</td><td>'+eh(r.age)+'</td><td>'+fd(r.dc)+'</td>'+
       '<td style="font-size:12px">'+eh(r.clinic)+'</td><td>'+cB+'</td><td>'+hB+'</td>'+
       '<td>'+(r.price?parseInt(r.price).toLocaleString()+' ฿':'—')+'</td>'+
@@ -3563,7 +3663,7 @@ function renderRec(){
         return '<div style="background:#fff;border:1.5px solid '+(hiRisk?'#c0392b':'#e0e8f5')+';border-radius:12px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 6px rgba(26,58,110,.08)">'+
           alertBar+
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'+
-            '<span style="font-size:20px;font-weight:800;color:#1a3a6e">'+eh(r.cyto)+'</span>'+
+            '<span style="font-size:20px;font-weight:800;color:#1a3a6e">'+eh(cytoDisp(r))+'</span>'+
             '<span style="font-size:11px;color:'+catColor+';font-weight:700;background:'+catColor+'18;padding:3px 10px;border-radius:20px">'+catShort+'</span>'+
           '</div>'+
           '<div style="font-size:15px;font-weight:700;color:#1a1a2e;margin-bottom:3px">'+eh(r.name)+'</div>'+
@@ -3642,7 +3742,7 @@ async function deleteRec(id){
   if(isReadOnly()){ toast('โหมดคลินิก: ดูผลได้อย่างเดียว ลบข้อมูลไม่ได้','e',4000); return; }
   var idx=REC.findIndex(function(r){return String(r._id)===String(id);});
   if(idx<0){toast('ไม่พบรายการ','e');return;}
-  if(!confirm('ลบผลตรวจ "'+REC[idx].name+'" (No.'+REC[idx].cyto+') ใช่ไหม?'))return;
+  if(!confirm('ลบผลตรวจ "'+REC[idx].name+'" (No.'+cytoDisp(REC[idx])+') ใช่ไหม?'))return;
   // เก็บสำเนาไว้ก่อน — ถ้าซิงค์ขึ้น cloud ไม่สำเร็จ ให้ย้อนคืน (กันข้อมูลในเครื่องเพี้ยนไม่ตรง cloud)
   var _removed=REC[idx], _wasOnline=syncOnline;
   REC.splice(idx,1); saveLocal();
@@ -3665,7 +3765,8 @@ function previewBatch(){
   if(!from||!to){toast('กรุณากรอกช่วงหมายเลข','e');return}
   if(from>to){toast('หมายเลขเริ่มต้นต้องน้อยกว่าหมายเลขสิ้นสุด','e');return}
   if(!REC||!REC.length){toast('ยังไม่มีข้อมูล — กรุณาซิงค์ข้อมูลจาก Cloud ก่อนครับ','e');return}
-  var matched=REC.filter(function(r){var n=parseInt(r.cyto)||0;return n>=from&&n<=to}).sort(function(a,b){return(parseInt(a.cyto)||0)-(parseInt(b.cyto)||0)});
+  var _by=parseInt((document.getElementById('batch-year')||{}).value)||0;   // ปีของเลข — กันเลขซ้ำข้ามปีปนกัน
+  var matched=REC.filter(function(r){var n=cytoNum(r);return n>=from&&n<=to&&(!_by||cytoYear(r)===_by)}).sort(cytoCmp);
   var list=document.getElementById('batch-list'); var empty=document.getElementById('batch-empty');
   var cnt=document.getElementById('batch-count');
   if(!matched.length){list.style.display='none';empty.style.display='block';return}
@@ -3675,15 +3776,25 @@ function previewBatch(){
     var ri=REC.indexOf(r);
     var cB=papBadge(r,false);
     var hB=hpvBadge(r);
-    return '<tr><td><strong style="color:#1a3a6e">'+eh(r.cyto)+'</strong></td><td>'+eh(r.name)+'</td><td>'+eh(r.age)+'</td><td style="font-size:12px">'+eh(r.clinic)+'</td><td>'+fd(r.dr)+'</td><td>'+cB+'</td><td>'+hB+'</td>'+
+    return '<tr><td><strong style="color:#1a3a6e">'+eh(cytoDisp(r))+'</strong></td><td>'+eh(r.name)+'</td><td>'+eh(r.age)+'</td><td style="font-size:12px">'+eh(r.clinic)+'</td><td>'+fd(r.dr)+'</td><td>'+cB+'</td><td>'+hB+'</td>'+
       '<td style="text-align:center"><input type="checkbox" data-ri="'+ri+'" class="batch-cb" checked style="width:16px;height:16px;cursor:pointer"></td></tr>';
   }).join('');
+}
+function populateBatchYears(){   // เติมตัวเลือกปีจากข้อมูลจริง (ค่าเริ่มต้น = ปีปัจจุบัน ถ้าไม่มีใช้ปีล่าสุด)
+  var sel=document.getElementById('batch-year'); if(!sel) return;
+  var cnt={}; REC.forEach(function(r){ var y=cytoYear(r); if(y) cnt[y]=(cnt[y]||0)+1; });
+  var years=Object.keys(cnt).map(Number).sort(function(a,b){return b-a;});
+  if(!years.length) years=[thaiYear()];
+  var keep=parseInt(sel.value);
+  var def=(years.indexOf(thaiYear())>=0)?thaiYear():years[0];
+  if(years.indexOf(keep)>=0) def=keep;
+  sel.innerHTML=years.map(function(y){ return '<option value="'+y+'"'+(y===def?' selected':'')+'>'+y+(cnt[y]?' ('+cnt[y].toLocaleString()+' ราย)':'')+'</option>'; }).join('');
 }
 function selectAllBatch(val){document.querySelectorAll('.batch-cb').forEach(function(cb){cb.checked=val})}
 function printBatch(){
   var selected=[];
   document.querySelectorAll('.batch-cb:checked').forEach(function(cb){var ri=parseInt(cb.getAttribute('data-ri'));if(REC[ri])selected.push(REC[ri])});
-  selected.sort(function(a,b){return(parseInt(a.cyto)||0)-(parseInt(b.cyto)||0)});
+  selected.sort(cytoCmp);
   if(!selected.length){toast('กรุณาเลือกอย่างน้อย 1 รายการ','e');return}
   // ใช้เส้นทางเดียวกับพิมพ์ใบเดี่ยว: ส่ง report divs เข้า printInPage ตรงๆ
   // (เดิมห่อด้วย <!DOCTYPE html> + CSS เอง ทำให้ขนาดตัวอักษรเพี้ยน/Method ล้น)
@@ -3857,7 +3968,7 @@ function renderBilling(){
         var hB=hpvBadge(r);
         var eB='<span class="badge b-gray" style="font-size:10px">'+eh(r.examLabel||r.examType||'—')+'</span>';
         return '<tr>'+
-          '<td><strong style="color:#1a3a6e">'+eh(r.cyto)+'</strong></td>'+
+          '<td><strong style="color:#1a3a6e">'+eh(cytoDisp(r))+'</strong></td>'+
           '<td>'+eh(r.name)+'</td>'+
           '<td>'+eh(r.age)+'</td>'+
           '<td>'+fd(r.dc||r.dr)+'</td>'+
@@ -4203,10 +4314,11 @@ function showPage(p){
   document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active')});
   document.getElementById('nb-'+p).classList.add('active');
   if(p==='audit'){ renderStorageMeter(); renderAudit(); renderIntegrity(); }
-  if(p==='records'){ var rq=document.getElementById('rec-q'); if(rq) rq.value=''; renderRec(); populateBatchNew(); } if(p==='batch'){ document.getElementById('batch-list').style.display='none'; document.getElementById('batch-empty').style.display='none'; }
+  if(p==='records'){ var rq=document.getElementById('rec-q'); if(rq) rq.value=''; renderRec(); populateBatchNew(); } if(p==='batch'){ populateBatchYears(); document.getElementById('batch-list').style.display='none'; document.getElementById('batch-empty').style.display='none'; }
   if(p==='settings') loadSettings();
-  if(p==='form' && !window._editingId){ var _fc=document.getElementById('f-cyto'); if(_fc && !_fc.value) _fc.value=getNextNo(); var _fnm=document.getElementById('f-name'); if(_fnm && !_fnm.value.trim()) _fnm.value='คุณ '; updateLotBanner(); }
+  if(p==='form' && !window._editingId){ var _fc=document.getElementById('f-cyto'); if(_fc && !_fc.value){ _fc.value=getNextNo(); window._autoCyto=String(_fc.value); } var _fnm=document.getElementById('f-name'); if(_fnm && !_fnm.value.trim()) _fnm.value='คุณ '; updateLotBanner(); }
   if(p==='form') renderDashboard();
+  if(p==='form') updateNextNo();
   if(p==='billing') initBillingPage();
   if(p==='stats') renderStats();
   if(p==='followup') renderFollowup();
@@ -4310,7 +4422,7 @@ function renderFollowup(){
   if(fq){
     list=list.filter(function(r){
       return (r.name||'').toLowerCase().indexOf(fq)>=0
-          || (r.cyto||'').toLowerCase().indexOf(fq)>=0
+          || cytoDisp(r).toLowerCase().indexOf(fq)>=0
           || (r.clinic||'').toLowerCase().indexOf(fq)>=0;
     });
   }
@@ -4365,7 +4477,7 @@ function renderFollowup(){
     return '<div style="border:1px solid #eee;border-left:4px solid '+bdr+';border-radius:6px;padding:8px 10px;margin-bottom:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+
       '<span style="font-size:16px">'+dot+'</span>'+
       '<div style="flex:1;min-width:180px">'+
-        '<div style="font-weight:700;color:#1a3a6e">'+eh(r.name||'-')+' <span style="font-weight:400;color:#888;font-size:12px">· No.'+eh(r.cyto||'-')+'</span></div>'+
+        '<div style="font-weight:700;color:#1a3a6e">'+eh(r.name||'-')+' <span style="font-weight:400;color:#888;font-size:12px">· No.'+eh(cytoDisp(r)||'-')+'</span></div>'+
         '<div style="font-size:12px;color:#c0392b;font-weight:600">'+res.join(' · ')+'</div>'+
         '<div style="font-size:11px;color:#888">'+eh(r.clinic||'ไม่ระบุคลินิก')+' · '+when+(r.phone?' · ☎ '+eh(r.phone):'')+'</div>'+
       '</div>'+
@@ -4863,7 +4975,7 @@ function exportExcelMonth(){
     var genos=[];
     if(r.hrGenos&&r.hrGenos.length) genos.push('HR:'+r.hrGenos.join(','));
     if(r.lrGenos&&r.lrGenos.length) genos.push('LR:'+r.lrGenos.join(','));
-    wsData.push([r.cyto||'',r.name||'',r.age||'',r.clinic||'',fd(r.dc),fd(r.dr),(isHpvOnlyRec(r)?'ไม่ได้ตรวจ PAP':(r.cat||'')),r.hr||'N/A',genos.join(' / '),parseFloat(r.price)||0]);
+    wsData.push([cytoDisp(r),r.name||'',r.age||'',r.clinic||'',fd(r.dc),fd(r.dr),(isHpvOnlyRec(r)?'ไม่ได้ตรวจ PAP':(r.cat||'')),r.hr||'N/A',genos.join(' / '),parseFloat(r.price)||0]);
   });
   wsData.push(['']);
   // สรุปตามคลินิก
@@ -4949,7 +5061,7 @@ function exportInvoice(){
   var rows=filtered.map(function(r,i){
     return '<tr style="border-bottom:1px solid #eee">'+
       '<td style="padding:6px 10px;text-align:center">'+(i+1)+'</td>'+
-      '<td style="padding:6px 10px">'+eh(r.cyto)+'</td>'+
+      '<td style="padding:6px 10px">'+eh(cytoDisp(r))+'</td>'+
       '<td style="padding:6px 10px">'+eh(r.name)+'</td>'+
       '<td style="padding:6px 10px;text-align:center">'+eh(fd(r.dc)||fd(r.dr))+'</td>'+
       '<td style="padding:6px 10px">'+eh(r.examLabel||r.examType||'PAP+HPV')+'</td>'+
@@ -5208,7 +5320,7 @@ function exportExcel(){
   if(!REC.length){toast('ยังไม่มีข้อมูล','e');return}
   if(typeof XLSX==='undefined'){toast('กำลังโหลด...','e');return}
   var wsData=[['CYTO No.','ชื่อ-สกุล','อายุ','คลินิก','วันที่รับ','วันที่รายงาน','เบอร์โทร','Specimen','Method','Adequacy','TZ','Categorization','Organism','Squamous','Glandular','Remarks','HPV','Kit','HPV Method','HPV Result','Genotypes','Reported by','Approved by','ราคา (฿)']];
-  REC.forEach(function(r){wsData.push([r.cyto||'',r.name||'',r.age||'',r.clinic||'',fd(r.dc),fd(r.dr),r.phone||'',r.sp||'',r.mt||'',r.adq||'',r.tz||'',(isHpvOnlyRec(r)?'ไม่ได้ตรวจ PAP':(r.cat||'')),(r.orgs||[]).join(', '),r.sqm||'',r.gln||'',r.rmk||'',hasHpvRec(r)?'รวม':'ไม่รวม',r.hkit||'',r.hmth||'',r.hr||'',(r.genos||[]).join(', '),r.rn||'',r.an||'',parseFloat(r.price)||0])});
+  REC.forEach(function(r){wsData.push([cytoDisp(r),r.name||'',r.age||'',r.clinic||'',fd(r.dc),fd(r.dr),r.phone||'',r.sp||'',r.mt||'',r.adq||'',r.tz||'',(isHpvOnlyRec(r)?'ไม่ได้ตรวจ PAP':(r.cat||'')),(r.orgs||[]).join(', '),r.sqm||'',r.gln||'',r.rmk||'',hasHpvRec(r)?'รวม':'ไม่รวม',r.hkit||'',r.hmth||'',r.hr||'',(r.genos||[]).join(', '),r.rn||'',r.an||'',parseFloat(r.price)||0])});
   var clinicMap={};
   REC.forEach(function(r){var c=r.clinic||'ไม่ระบุ';if(!clinicMap[c])clinicMap[c]={count:0,total:0};clinicMap[c].count++;clinicMap[c].total+=(parseFloat(r.price)||0)});
   var sumData=[['คลินิก','จำนวนราย','ยอดรวม (฿)','เฉลี่ย/ราย (฿)']];
@@ -5246,7 +5358,7 @@ function sendEmailClinic(r){
     'ขอแจ้งผลการตรวจดังนี้','',
     'ชื่อ-สกุล     : '+(r.name||''),
     'อายุ          : '+(r.age||'')+' ปี',
-    'CYTO No.      : '+(r.cyto||''),
+    'CYTO No.      : '+cytoDisp(r),
     'วันที่รับ      : '+fd(r.dc),
     'วันที่รายงาน  : '+fd(r.dr),
     divider,
@@ -5257,7 +5369,7 @@ function sendEmailClinic(r){
   hpvArr.forEach(function(h){body.push(h);});
   body=body.concat([divider,'Reported by   : '+(r.rn||'')+' ('+(r.rt||'')+')',
     'Licensed No.  : '+(r.rl||''),'','หากมีข้อสงสัยกรุณาติดต่อกลับครับ/ค่ะ',CFG.nth]);
-  var subject=encodeURIComponent('ผลตรวจ Pap/HPV — '+(r.name||'')+' (CYTO '+(r.cyto||'')+')');
+  var subject=encodeURIComponent('ผลตรวจ Pap/HPV — '+(r.name||'')+' (CYTO '+cytoDisp(r)+')');
   var bodyEnc=encodeURIComponent(body.join(sep));
   var mailto='mailto:'+(cl.email||'')+'?subject='+subject+'&body='+bodyEnc;
   // iOS Safari บล็อก window.open ที่ไม่ได้มาจากการแตะปุ่มโดยตรง — location.href ทำงานได้แน่นอนกว่า
@@ -5285,7 +5397,7 @@ function sendLineClinic(r){
     '\u{1F4CC} \u0e04\u0e25\u0e34\u0e19\u0e34\u0e01: '+(r.clinic||''),
     '================================',
     '\u{1F464} \u0e0a\u0e37\u0e48\u0e2d: '+(r.name||''),
-    '\u{1F522} CYTO No.: '+(r.cyto||''),
+    '\u{1F522} CYTO No.: '+cytoDisp(r),
     '\u{1F4C5} \u0e27\u0e31\u0e19\u0e23\u0e31\u0e1a: '+fd(r.dc),
     '\u{1F4C5} \u0e27\u0e31\u0e19\u0e23\u0e32\u0e22\u0e07\u0e32\u0e19: '+fd(r.dr),
     '================================',
