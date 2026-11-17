@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-<title>CytoPAP System v112 — Cervical Cytology Lab Management</title>
+<title>CytoPAP System v114 — Cervical Cytology Lab Management</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <style>
@@ -259,7 +259,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
         <div class="sub">Cervical Cytology<br>Lab Management</div>
       </div>
     </div>
-    <span class="ver" id="ver-badge">v112 — Bethesda 2001 / 2014 🔒</span>
+    <span class="ver" id="ver-badge">v114 — Bethesda 2001 / 2014 🔒</span>
   </div>
   <nav class="nav">
     <button class="nav-btn active" onclick="showPage('form')" id="nb-form">
@@ -302,7 +302,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
 <div class="sb-foot">
     <div>ThinPrep PAP / SurePath</div>
     <div>HPV DNA Genotype Testing</div>
-    <div style="margin-top:6px;opacity:.4" id="ver-foot">v112 — CytoPAP System</div>
+    <div style="margin-top:6px;opacity:.4" id="ver-foot">v114 — CytoPAP System</div>
   </div>
 </aside>
 
@@ -371,7 +371,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
         </div>
         <div class="field">
           <label>อายุ (ปี)</label>
-          <input id="f-age" type="number" placeholder="44" min="1" max="120">
+          <input id="f-age" type="number" placeholder="44" min="1" max="120" oninput="onEndoChange()">
         </div>
         <div class="field">
           <label>วันที่เก็บส่งตรวจ</label>
@@ -489,6 +489,18 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
         </div>
       </div>
 
+      <!-- Bethesda 2014 — OTHER (See Interpretation/Result): Endometrial cells in a woman >=45 years -->
+      <div id="sec-oth" style="display:none;background:#F3F8FF;border:1px solid #B9D3F5;border-radius:8px;padding:10px 12px;margin-bottom:12px">
+        <label style="font-weight:600;font-size:13px">Other (Bethesda 2014) <span style="font-size:11px;font-weight:400;color:#555">— เลือกได้ตามจริง</span></label>
+        <div class="pills" id="pg-oth" style="margin-top:6px">
+          <label class="pill"><input type="checkbox" value="Endometrial cells (in a woman ≥45 years of age)">Endometrial cells (in a woman ≥45 years of age)</label>
+          <label class="pill"><input type="checkbox" value="Negative for squamous intraepithelial lesion" id="oth-nsil">Negative for squamous intraepithelial lesion</label>
+          <label class="pill"><input type="checkbox" value="Educational note: Endometrial evaluation is recommended only in postmenopausal women." id="oth-note">แนบ Educational note (ตรวจเยื่อบุโพรงมดลูกเฉพาะหญิงวัยหมดประจำเดือน)</label>
+        </div>
+        <div class="hint" id="endo-age-hint" style="display:none;color:#B26A00;margin-top:6px"></div>
+        <div class="hint" style="margin-top:6px">Bethesda 2014: รายงาน endometrial cells ในผู้ที่อายุ ≥45 ปี (ปี 2001 ใช้ ≥40) · ติ๊ก "Negative for SIL" เมื่อไม่พบความผิดปกติของเซลล์ squamous</div>
+      </div>
+
       <!-- Organism แสดงเสมอ ทั้ง Negative และ Epithelial Cell Abnormality -->
       <div id="sec-org">
         <div class="field" style="margin-bottom:10px">
@@ -499,6 +511,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
             <label class="pill"><input type="checkbox" value="Candida species.">103 Candida spp.</label>
             <label class="pill"><input type="checkbox" value="Actinomyces species.">104 Actinomyces spp.</label>
             <label class="pill"><input type="checkbox" value="Herpes simplex virus.">105 HSV (Herpes simplex virus)</label>
+            <label class="pill"><input type="checkbox" value="Cellular changes consistent with cytomegalovirus (CMV).">Cytomegalovirus (CMV)</label>
             <label class="pill"><input type="checkbox" value="Shift in flora suggested.">Shift in flora</label>
             <label class="pill"><input type="checkbox" value="No organism identified.">ไม่พบเชื้อ</label>
             <label class="pill"><input type="checkbox" value="Other organism.">106 Other organism</label>
@@ -540,6 +553,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
             <label class="pill"><input type="checkbox" name="org-epi" value="Candida species.">103 Candida spp.</label>
             <label class="pill"><input type="checkbox" name="org-epi" value="Actinomyces species.">104 Actinomyces spp.</label>
             <label class="pill"><input type="checkbox" name="org-epi" value="Herpes simplex virus.">105 HSV (Herpes simplex virus)</label>
+            <label class="pill"><input type="checkbox" name="org-epi" value="Cellular changes consistent with cytomegalovirus (CMV).">Cytomegalovirus (CMV)</label>
             <label class="pill"><input type="checkbox" name="org-epi" value="Shift in flora suggested.">Shift in flora</label>
             <label class="pill"><input type="checkbox" name="org-epi" value="No organism identified.">ไม่พบเชื้อ</label>
             <label class="pill"><input type="checkbox" name="org-epi" value="Other organism.">106 Other organism</label>
@@ -585,6 +599,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
               <label class="pill"><input type="radio" name="gln" value="Adenocarcinoma (endocervical)">Adenocarcinoma (endocervical)</label>
               <label class="pill"><input type="radio" name="gln" value="Adenocarcinoma (endometrial)">Adenocarcinoma (endometrial)</label>
               <label class="pill"><input type="radio" name="gln" value="Adenocarcinoma (extrauterine)">Adenocarcinoma (extrauterine)</label>
+              <label class="pill"><input type="radio" name="gln" value="Adenocarcinoma, NOS">Adenocarcinoma, NOS</label>
             </div>
           </div>
         </div>
@@ -1433,7 +1448,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
 // ══════════════════════════════════════════════════
 // CytoPAP System — JSONBin Cloud Sync Edition
 // ══════════════════════════════════════════════════
-var APP_VERSION = 'v112';   // ⬅️ แก้เลขเวอร์ชันที่นี่ที่เดียว — จุดอื่นอัปเดตตามอัตโนมัติ
+var APP_VERSION = 'v114';   // ⬅️ แก้เลขเวอร์ชันที่นี่ที่เดียว — จุดอื่นอัปเดตตามอัตโนมัติ
 document.addEventListener('DOMContentLoaded', function(){
   try{
     document.title = document.title.replace(/v\d+/, APP_VERSION);
@@ -2248,7 +2263,7 @@ function setupPills(){
         document.querySelectorAll('input[name="'+inp.name+'"]').forEach(function(r){r.parentElement.classList.remove('sel')});
         this.classList.add('sel'); inp.checked=true; onPillChange(inp.name,inp.value);
         if(inp.name==='sqm') onSqmChange(inp.value);
-      } else { this.classList.toggle('sel'); inp.checked=!inp.checked; }
+      } else { this.classList.toggle('sel'); inp.checked=!inp.checked; if(this.parentElement && this.parentElement.id==='pg-oth') onEndoChange(); }
     });
   });
 }
@@ -2265,6 +2280,8 @@ function onPillChange(name,val){
   if(name==='cat'){
     document.getElementById('sec-org').style.display='block';
     document.getElementById('sec-epi').style.display=val==='Epithelial Cell Abnormality'?'block':'none';
+    var _so=document.getElementById('sec-oth'); if(_so) _so.style.display=(val==='Other')?'block':'none';
+    onEndoChange();
   }
   if(name==='hi'){
     document.getElementById('hpv-det').style.display=(val==='yes'||val==='hpv-only')?'block':'none';
@@ -2273,6 +2290,27 @@ function onPillChange(name,val){
     if(cytoCard) cytoCard.style.display = val==='hpv-only'?'none':'block';
   }
   if(name==='hr') document.getElementById('sec-geno').style.display=val==='Detected'?'block':'none';
+}
+
+// ─── Bethesda 2014: Endometrial cells ≥45 ปี ───
+var ENDO_TXT='Endometrial cells (in a woman ≥45 years of age)';
+function endoChecked(){ var r=false; document.querySelectorAll('#pg-oth input[type=checkbox]').forEach(function(c){ if(c.value===ENDO_TXT && c.checked) r=true; }); return r; }
+function onEndoChange(){   // แสดงคำเตือนอายุใต้ช่อง (ไม่บล็อก — ให้ผู้ใช้ตัดสินใจเอง)
+  var h=document.getElementById('endo-age-hint'); if(!h) return;
+  var isOther=(R('cat')==='Other');
+  if(!(isOther && endoChecked())){ h.style.display='none'; h.textContent=''; return; }
+  var a=parseInt(V('f-age'));
+  if(!a){ h.textContent='⚠️ ยังไม่ได้ระบุอายุ — Bethesda 2014 ให้รายงาน endometrial cells ในผู้ที่อายุ ≥45 ปี'; h.style.display='block'; }
+  else if(a<45){ h.textContent='⚠️ อายุ '+a+' ปี (<45) — Bethesda 2014 ไม่แนะนำให้รายงาน benign endometrial cells ในผู้ที่อายุน้อยกว่า 45 ปี กรุณาตรวจสอบอีกครั้ง'; h.style.display='block'; }
+  else { h.style.display='none'; h.textContent=''; }
+}
+function confirmEndoAge(d){   // ถามยืนยันตอนบันทึก ถ้าอายุ <45 หรือไม่ระบุ
+  if(!d || d.cat!=='Other' || !d.oth || d.oth.indexOf(ENDO_TXT)===-1) return true;
+  var a=parseInt(d.age);
+  if(a>=45) return true;
+  return confirm('⚠️ รายงาน "Endometrial cells (in a woman ≥45 years of age)"\n\n'+
+    (a?('ผู้ป่วยอายุ '+a+' ปี (ต่ำกว่า 45)'):'ยังไม่ได้ระบุอายุ')+'\n'+
+    'Bethesda 2014 ให้รายงานหัวข้อนี้เฉพาะผู้ที่อายุ ≥45 ปี\n\nต้องการบันทึกต่อหรือไม่? (ยกเลิกเพื่อกลับไปแก้ไข)');
 }
 
 // ─── CLINIC SELECT ────────────────────────────────
@@ -2583,6 +2621,8 @@ function fillForm(d){
   setRadio('cat',d.cat);
   var secEpi=document.getElementById('sec-epi');
   if(secEpi) secEpi.style.display=(d.cat==='Epithelial Cell Abnormality')?'block':'none';
+  var secOth=document.getElementById('sec-oth'); if(secOth) secOth.style.display=(d.cat==='Other')?'block':'none';
+  setChecksById('pg-oth',d.oth); onEndoChange();
   var secOrg=document.getElementById('sec-org'); if(secOrg) secOrg.style.display='block';
   // ── Organisms / NNV / RCC / Epi ──
   setChecksById('pg-org',d.orgs); setChecksByName('org-epi',d.orgsEpi);
@@ -2791,6 +2831,7 @@ function collectForm(){
   // สั่ง HPV อย่างเดียว → ไม่บันทึกผล PAP ใดๆ (กันค่าเริ่มต้น "Negative" หลุดเข้าไป)
   // บันทึก sqm/gln (ชนิดความผิดปกติ) เฉพาะเมื่อ cat=ผิดปกติจริง — กันข้อมูลค้างบน Negative
   var _catAbn = (!noPapResult && R('cat')==='Epithelial Cell Abnormality');
+  var _catOth = (!noPapResult && R('cat')==='Other');   // Bethesda 2014 Other — เก็บเฉพาะเมื่อ cat=Other (กันข้อมูลค้าง)
   return{name:V('f-name'),age:V('f-age'),dc:V('f-dc'),dr:V('f-dr'),phone:V('f-phone'),
     price:V('f-price'),cyto:V('f-cyto'),clinic:V('f-clinic'),examType:examType,examLabel:eDef.label,
     sp:(function(){ var v=R('sp'); if(v==='Other'){ var o=(document.getElementById('sp-other')||{}).value||''; return o.trim()||'Other'; } return v; })(),mt:R('mt'),
@@ -2800,7 +2841,7 @@ function collectForm(){
     obsc:noPapResult?[]:CH('pg-obsc'),
     sqm:_catAbn?sqmFull:'', sqmBase:_catAbn?sqmVal:'',
     lsilSubs:_catAbn?lsilSubs:[], hsilSubs:_catAbn?hsilSubs:[],
-    gln:_catAbn?R('gln'):'', rmk:V('f-rmk'),
+    gln:_catAbn?R('gln'):'', oth:_catOth?CH('pg-oth'):[], rmk:V('f-rmk'),
     // ไม่ได้สั่งตรวจ HPV → ห้ามเก็บผล HPV ใดๆ (กันปุ่มที่ค้างจากรายการก่อนหน้าในโหมดกรอกเร็ว)
     hi: hasHpvOrder ? 'yes' : 'no',
     hkit:hasHpvOrder?V('f-hkit'):'', hmth:hasHpvOrder?V('f-hmth'):'', hr:hasHpvOrder?R('hr'):'',
@@ -2872,6 +2913,13 @@ function buildReport(d){
     if(d.sqm) pts.push('Squamous Cell: '+d.sqm);
     if(d.gln) pts.push('Glandular Cell: '+d.gln);
     epiLine='<div style="padding-left:12pt;font-size:12pt;font-weight:400">'+eh(pts.join(' / '))+'</div>';
+  }
+  var othLine='';
+  if(d.cat==='Other' && d.oth && d.oth.length){
+    var _main=d.oth.filter(function(x){return x.indexOf('Educational note')!==0;});
+    var _note=d.oth.filter(function(x){return x.indexOf('Educational note')===0;});
+    if(_main.length) othLine+='<div style="padding-left:12pt;font-size:12pt;font-weight:400">-Other: '+eh(_main.join('; '))+'</div>';
+    if(_note.length) othLine+='<div style="padding-left:12pt;font-size:11pt;font-weight:400;font-style:italic">'+eh(_note[0])+'</div>';
   }
   var hpvBlock='';
   if(hasHpvRec(d)||d.hi==='hpv-only'||d.examType==='hpv_only'||d.examType==='hpv_prog'||d.examType==='pap_hpv'){
@@ -2963,8 +3011,8 @@ function buildReport(d){
         '<div style="padding-left:12pt">'+eh(d.tz)+'</div>'+
         ((d.obsc&&d.obsc.length)?'<div style="padding-left:12pt">'+eh(d.obsc.join('; '))+'</div>':'')+
         '<div style="margin-top:3pt"><b>General Categorization :&nbsp;</b></div>'+
-        '<div style="padding-left:12pt">'+eh(d.cat)+'</div>'+
-        orgLine+nnvLine+rccLine+epiLine+
+        '<div style="padding-left:12pt">'+eh(d.cat==='Other'?'Other (See Interpretation/Result)':d.cat)+'</div>'+
+        othLine+orgLine+nnvLine+rccLine+epiLine+
       '</div>'+rmkDiv))+
 
     hpvBlock+
@@ -3104,7 +3152,8 @@ async function _doSaveAndPrint(){
       window._editingId=null; return;
     }
     var orig=REC[idx];
-    if(!confirmCytoYear(d, orig)) return;   // เตือนถ้าวันที่เก็บส่งตรวจอยู่คนละปีกับปีปัจจุบัน (กันพิมพ์ปีผิด)
+    if(!confirmCytoYear(d, orig)) return;
+    if(!confirmEndoAge(d)) return;   // เตือนถ้าวันที่เก็บส่งตรวจอยู่คนละปีกับปีปัจจุบัน (กันพิมพ์ปีผิด)
     // M5: โหมดแก้ไขเดิม "ไม่เช็คเลข CYTO ซ้ำ" → แก้เลขให้ชนกับรายการอื่นได้เงียบๆ
     var _dupE=REC.find(function(r){ return cytoKey(r)===cytoKey(d,thaiYear()) && String(r._id)!==String(orig._id); });
     if(_dupE){
@@ -3138,7 +3187,8 @@ async function _doSaveAndPrint(){
     return;
   }
   // ── โหมดเพิ่มใหม่ ──
-  if(!confirmCytoYear(d, null)) return;   // เตือนถ้าวันที่เก็บส่งตรวจอยู่คนละปีกับปีปัจจุบัน (กันพิมพ์ปีผิด)
+  if(!confirmCytoYear(d, null)) return;
+  if(!confirmEndoAge(d)) return;   // เตือนถ้าวันที่เก็บส่งตรวจอยู่คนละปีกับปีปัจจุบัน (กันพิมพ์ปีผิด)
   var _dupe=REC.find(function(r){return cytoKey(r)===cytoKey(d,thaiYear());});
   if(_dupe){
     if(!confirm('⚠️ CYTO No. '+cytoDisp(d)+' (ลำดับปี '+(cytoYear(d)||thaiYear())+') นี้มีอยู่แล้วในระบบ\n(คนไข้: '+(_dupe.name||'-')+')\n\nถ้าเป็นคนละคน ควรใช้เลขที่ไม่ซ้ำเพื่อกันสับสน\nยืนยันบันทึกด้วยเลขซ้ำหรือไม่?')) return;
@@ -3546,7 +3596,7 @@ function clearForm(){
   if(_dc && !_dc.value) _dc.value=today;
   if(_dr && !_dr.value) _dr.value=today;
   // ── reset checkboxes ทั้งหมด (organism, nnv, rcc, org-epi, lsil-sub, hsil-sub)
-  var cbGroups=['pg-org','pg-org-epi','pg-nnv','pg-rcc','pg-obsc'];
+  var cbGroups=['pg-org','pg-org-epi','pg-nnv','pg-rcc','pg-obsc','pg-oth'];
   cbGroups.forEach(function(gid){
     var g=document.getElementById(gid);
     if(!g) return;
@@ -3573,6 +3623,8 @@ function clearForm(){
   var ls=document.getElementById('sec-lsil-sub'); if(ls) ls.style.display='none';
   var hs=document.getElementById('sec-hsil-sub'); if(hs) hs.style.display='none';
   var ep=document.getElementById('sec-epi'); if(ep) ep.style.display='none';
+  var _so2=document.getElementById('sec-oth'); if(_so2) _so2.style.display='none';
+  var _eh=document.getElementById('endo-age-hint'); if(_eh){ _eh.style.display='none'; _eh.textContent=''; }
   // reset ผลตรวจกลับค่าปกติ (Negative/Satisfactory/Nondetected) กันค่าค้างจากเคสก่อน
   setPillRadio('adq','Satisfactory');
   setPillRadio('tz','Presence of endocervical/Transformation zone component.');
