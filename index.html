@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-<title>CytoPAP System v114 — Cervical Cytology Lab Management</title>
+<title>CytoPAP System v116 — Cervical Cytology Lab Management</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <style>
@@ -259,7 +259,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
         <div class="sub">Cervical Cytology<br>Lab Management</div>
       </div>
     </div>
-    <span class="ver" id="ver-badge">v114 — Bethesda 2001 / 2014 🔒</span>
+    <span class="ver" id="ver-badge">v116 — Bethesda 2001 / 2014 🔒</span>
   </div>
   <nav class="nav">
     <button class="nav-btn active" onclick="showPage('form')" id="nb-form">
@@ -286,6 +286,14 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
       ติดตามผลผิดปกติ
     </button>
+    <button class="nav-btn" onclick="showPage('tat')" id="nb-tat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
+      Turnaround Time
+    </button>
+    <button class="nav-btn" onclick="showPage('qa')" id="nb-qa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6"/><path d="M10 3v6L5 19a1.5 1.5 0 001.3 2h11.4a1.5 1.5 0 001.3-2L14 9V3"/><path d="M7.5 15h9"/></svg>
+      งานคุณภาพ (QA)
+    </button>
     <button class="nav-btn" onclick="showPage('audit')" id="nb-audit">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
       ตรวจสอบข้อมูล
@@ -302,7 +310,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
 <div class="sb-foot">
     <div>ThinPrep PAP / SurePath</div>
     <div>HPV DNA Genotype Testing</div>
-    <div style="margin-top:6px;opacity:.4" id="ver-foot">v114 — CytoPAP System</div>
+    <div style="margin-top:6px;opacity:.4" id="ver-foot">v116 — CytoPAP System</div>
   </div>
 </aside>
 
@@ -376,6 +384,10 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
         <div class="field">
           <label>วันที่เก็บส่งตรวจ</label>
           <input id="f-dc" type="date" onchange="onDcChange()">
+        </div>
+        <div class="field">
+          <label>วันที่รับตัวอย่าง <span style="font-weight:400;color:#93a1bb">(ใช้คำนวณ TAT)</span></label>
+          <input id="f-rcv" type="date">
         </div>
         <div class="field">
           <label>วันที่รายงานผล</label>
@@ -1162,6 +1174,131 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
   </div>
 </div>
 
+<!-- ── PAGE: TAT (Turnaround Time) ── -->
+<div id="page-tat" class="page">
+  <h1 class="page-title">⏱️ Turnaround Time (TAT)</h1>
+  <p class="page-sub">ระยะเวลาตั้งแต่วันที่เก็บส่งตรวจ ถึงวันที่รายงานผล — รายเคส · รายคลินิก · ภาพรวม</p>
+
+  <div class="card">
+    <div class="card-body" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+      <div style="min-width:150px">
+        <label style="font-size:12px;color:#555;display:block;margin-bottom:4px">ช่วงเวลา</label>
+        <select id="tat-preset" class="qe-inp" onchange="tatPreset(this.value)">
+          <option value="3">3 เดือนล่าสุด</option>
+          <option value="6" selected>6 เดือนล่าสุด</option>
+          <option value="12">12 เดือนล่าสุด</option>
+          <option value="year">ปีนี้</option>
+          <option value="all">ทั้งหมด</option>
+          <option value="custom">กำหนดเอง</option>
+        </select>
+      </div>
+      <div style="min-width:140px">
+        <label style="font-size:12px;color:#555;display:block;margin-bottom:4px">รายงานผลตั้งแต่</label>
+        <input id="tat-from" type="date" class="qe-inp" onchange="document.getElementById('tat-preset').value='custom';renderTAT()">
+      </div>
+      <div style="min-width:140px">
+        <label style="font-size:12px;color:#555;display:block;margin-bottom:4px">ถึง</label>
+        <input id="tat-to" type="date" class="qe-inp" onchange="document.getElementById('tat-preset').value='custom';renderTAT()">
+      </div>
+      <div style="min-width:200px;flex:1">
+        <label style="font-size:12px;color:#555;display:block;margin-bottom:4px">คลินิก</label>
+        <select id="tat-clinic" class="qe-inp" onchange="renderTAT()"></select>
+      </div>
+      <div style="width:120px">
+        <label style="font-size:12px;color:#555;display:block;margin-bottom:4px">เป้าหมาย (วัน)</label>
+        <input id="tat-target" type="number" min="1" max="60" class="qe-inp" onchange="tatSaveTarget()">
+      </div>
+    </div>
+  </div>
+
+  <div id="tat-kpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px"></div>
+  <div id="tat-issues"></div>
+
+  <div class="card">
+    <div class="card-head">⏳ เคสค้างออกผล (นับวันถึงวันนี้)</div>
+    <div class="card-body" style="overflow-x:auto"><div id="tat-pending"></div></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">📈 แนวโน้ม TAT รายเดือน (มัธยฐาน / P90)</div>
+      <div class="card-body"><canvas id="chart-tat-trend" height="220"></canvas></div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">📊 การกระจายของ TAT (จำนวนเคส)</div>
+      <div class="card-body"><canvas id="chart-tat-hist" height="220"></canvas></div>
+    </div>
+  </div>
+  <div style="height:18px"></div>
+
+  <div class="card">
+    <div class="card-head">🏥 TAT แยกตามคลินิก</div>
+    <div class="card-body" style="overflow-x:auto"><div id="tat-clinic-table"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span>📋 TAT รายเคส</span>
+      <button onclick="tatExportCSV()" style="background:#1a3a6e;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;text-transform:none;letter-spacing:0">⬇️ ส่งออก CSV</button>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px">
+        <input type="text" id="tat-search" placeholder="🔍 ค้นหาชื่อ, CYTO No., คลินิก..." oninput="window._tatShow=100;renderTATCases()" autocomplete="off" class="qe-inp" style="flex:1;min-width:200px">
+        <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;min-height:40px"><input type="checkbox" id="tat-over" onchange="window._tatShow=100;renderTATCases()" style="width:18px;height:18px"> แสดงเฉพาะเคสเกินเป้า</label>
+      </div>
+      <div id="tat-cases" style="overflow-x:auto"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">📚 นิยามและเกณฑ์อ้างอิง</div>
+    <div class="card-body" style="font-size:13px;line-height:1.7;color:#333">
+      <b>นิยาม:</b> TAT = วันที่รายงานผล − วันที่เก็บส่งตรวจ (นับวันปฏิทิน รวมเสาร์–อาทิตย์และวันหยุด; วันเก็บ = วันที่ 0) ·
+      แยกเป็น <b>ขนส่ง</b> (เก็บ→รับ) และ <b>ในแล็บ</b> (รับ→ผล) เมื่อบันทึก "วันที่รับตัวอย่าง" ·
+      นับเฉพาะเคสที่<b>รายงานผลในช่วงเวลาที่เลือก</b> · ไม่นับรายการ Biopsy ·
+      ใช้<b>มัธยฐาน</b>และ <b>P90</b> (90% ของเคสออกผลภายในกี่วัน) เป็นตัวหลัก เพราะค่าเฉลี่ยถูกเคสที่ช้ามากดึงขึ้น ·
+      เกณฑ์ผ่าน: ออกผลภายในเป้าหมาย ≥ 90% ของเคส
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li><b>CAP Q-Probes (Arch Pathol Lab Med 1999;123:682-6):</b> 371 แล็บ แล็บครึ่งหนึ่งมี TAT เฉลี่ย ≤ 6 วัน และออกผล 90% ภายใน 8 วัน; แล็บกลุ่มช้าสุด 10% ใช้ ≥ 19 วัน (นับจากวันรับตัวอย่าง)</li>
+        <li><b>CAP Today:</b> แล็บระดับดีที่สุด 10% ออกผล 90% ภายใน ≤ 3 วัน (นับจากวันรับตัวอย่าง)</li>
+        <li><b>ISO 15189:2022 ข้อ 5.5 d:</b> กำหนดให้ติดตามอัตราการออกผลทันเวลาที่กำหนดเป็นตัวชี้วัดคุณภาพ</li>
+        <li><b>Diagn Cytopathol 2026 (แอฟริกาใต้):</b> ใช้เกณฑ์ 14 วัน นับจากวันเก็บตัวอย่างถึงวันออกผล</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ── PAGE: QA (งานคุณภาพ) ── -->
+<div id="page-qa" class="page">
+  <h1 class="page-title">🧪 งานคุณภาพ (QA)</h1>
+  <p class="page-sub">Rescreen 10% · Cyto-Histo Correlation · ทบทวนย้อนหลัง 5 ปี · แจ้งผลวิกฤต · สถิติรายผู้อ่านและภาระงาน · รายงานประจำปี</p>
+
+  <div class="card">
+    <div class="card-body" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+      <div style="width:140px">
+        <label style="font-size:12px;color:#555;display:block;margin-bottom:4px">ปี (ตามวันรายงานผล)</label>
+        <select id="qa-year" class="qe-inp" onchange="renderQA()"></select>
+      </div>
+      <div style="width:150px">
+        <label style="font-size:12px;color:#555;display:block;margin-bottom:4px">เดือน</label>
+        <select id="qa-month" class="qe-inp" onchange="renderQA()">
+          <option value="">ทั้งปี</option>
+          <option value="1">ม.ค.</option><option value="2">ก.พ.</option><option value="3">มี.ค.</option><option value="4">เม.ย.</option>
+          <option value="5">พ.ค.</option><option value="6">มิ.ย.</option><option value="7">ก.ค.</option><option value="8">ส.ค.</option>
+          <option value="9">ก.ย.</option><option value="10">ต.ค.</option><option value="11">พ.ย.</option><option value="12">ธ.ค.</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:200px">
+        <label style="font-size:12px;color:#555;display:block;margin-bottom:4px">ค้นหา</label>
+        <input id="qa-search" type="text" class="qe-inp" placeholder="🔍 ชื่อ, CYTO No., คลินิก, ผู้อ่าน..." oninput="renderQA()" autocomplete="off">
+      </div>
+    </div>
+  </div>
+
+  <div id="qa-tabs" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px"></div>
+  <div id="qa-body"></div>
+</div>
+
 <!-- ── PAGE: SETTINGS ── -->
 <div id="page-audit" class="page">
   <h1 class="page-title">🔍 ตรวจสอบข้อมูล</h1>
@@ -1448,7 +1585,7 @@ body{-webkit-font-smoothing:antialiased;font-family:'Leelawadee UI','Leelawadee'
 // ══════════════════════════════════════════════════
 // CytoPAP System — JSONBin Cloud Sync Edition
 // ══════════════════════════════════════════════════
-var APP_VERSION = 'v114';   // ⬅️ แก้เลขเวอร์ชันที่นี่ที่เดียว — จุดอื่นอัปเดตตามอัตโนมัติ
+var APP_VERSION = 'v116';   // ⬅️ แก้เลขเวอร์ชันที่นี่ที่เดียว — จุดอื่นอัปเดตตามอัตโนมัติ
 document.addEventListener('DOMContentLoaded', function(){
   try{
     document.title = document.title.replace(/v\d+/, APP_VERSION);
@@ -2604,7 +2741,7 @@ function fillForm(d){
   if(!d) return;
   // ── ข้อมูลทั่วไป ──
   setVal('f-name',d.name); setVal('f-age',d.age);
-  setVal('f-dc',d.dc); setVal('f-dr',d.dr);
+  setVal('f-dc',d.dc); setVal('f-rcv',d.rcv); setVal('f-dr',d.dr);
   setVal('f-phone',d.phone); setVal('f-price',d.price);
   setVal('f-cyto',d.cyto); setVal('f-rmk',d.rmk);
   // ── คลินิก ──
@@ -2832,7 +2969,7 @@ function collectForm(){
   // บันทึก sqm/gln (ชนิดความผิดปกติ) เฉพาะเมื่อ cat=ผิดปกติจริง — กันข้อมูลค้างบน Negative
   var _catAbn = (!noPapResult && R('cat')==='Epithelial Cell Abnormality');
   var _catOth = (!noPapResult && R('cat')==='Other');   // Bethesda 2014 Other — เก็บเฉพาะเมื่อ cat=Other (กันข้อมูลค้าง)
-  return{name:V('f-name'),age:V('f-age'),dc:V('f-dc'),dr:V('f-dr'),phone:V('f-phone'),
+  return{name:V('f-name'),age:V('f-age'),dc:V('f-dc'),rcv:V('f-rcv'),dr:V('f-dr'),phone:V('f-phone'),
     price:V('f-price'),cyto:V('f-cyto'),clinic:V('f-clinic'),examType:examType,examLabel:eDef.label,
     sp:(function(){ var v=R('sp'); if(v==='Other'){ var o=(document.getElementById('sp-other')||{}).value||''; return o.trim()||'Other'; } return v; })(),mt:R('mt'),
     adq:noPapResult?'':R('adq'), tz:noPapResult?'':R('tz'), cat:noPapResult?'':R('cat'),
@@ -3161,7 +3298,7 @@ async function _doSaveAndPrint(){
     }
     // เก็บรายการที่เปลี่ยนไว้ลง Audit Log
     var _chg=[];
-    ['cyto','name','age','clinic','dc','dr','price','cat','hr','examType'].forEach(function(k){
+    ['cyto','name','age','clinic','dc','rcv','dr','price','cat','hr','examType'].forEach(function(k){
       if(String(orig[k]||'')!==String(d[k]||'')) _chg.push(k+': "'+(orig[k]||'-')+'" → "'+(d[k]||'-')+'"');
     });
     // คงค่าเดิมที่ไม่ได้อยู่ในฟอร์ม + เก็บประวัติ
@@ -3170,6 +3307,7 @@ async function _doSaveAndPrint(){
     d.savedAt=orig.savedAt||new Date().toISOString();
     d.editedAt=new Date().toISOString();
     d.editCount=(orig.editCount||0)+1;
+    if(orig.qa) d.qa=orig.qa;   // คงข้อมูลงานคุณภาพ (rescreen / ผลชิ้นเนื้อ / ทบทวนย้อนหลัง / แจ้งผลวิกฤต) ที่ไม่ได้อยู่ในฟอร์ม
     REC[idx]=d; saveLocal();
     auditLog('edit', d, _chg.length?_chg.join(' · '):'(ไม่มีการเปลี่ยนแปลงหลัก)');
     var editedCyto=cytoDisp(d);
@@ -3371,6 +3509,7 @@ function newLot(){
   var dc=document.getElementById('f-dc'), dr=document.getElementById('f-dr');
   var today=thaiYMD();
   if(dc) dc.value=today; if(dr) dr.value=today;
+  var _rcv=document.getElementById('f-rcv'); if(_rcv) _rcv.value='';
   refreshAutoCyto(); updateNextNo();
   _lotCount=0;
   updateLotBanner();
@@ -4374,6 +4513,832 @@ function showPage(p){
   if(p==='billing') initBillingPage();
   if(p==='stats') renderStats();
   if(p==='followup') renderFollowup();
+  if(p==='tat') initTATPage();
+  if(p==='qa') initQAPage();
+}
+
+// ─── TAT: Turnaround Time (วันที่เก็บส่งตรวจ dc → วันที่รายงานผล dr) ─────────────
+// นับวันปฏิทิน · กรองตามวันที่รายงานผล · ไม่นับ Biopsy · รองรับปี พ.ศ. ที่เผลอเก็บเป็น 25xx
+function tatParse(s){
+  if(!s) return null;
+  var a=String(s).split('-'); if(a.length!==3) return null;
+  var y=parseInt(a[0],10), m=parseInt(a[1],10), d=parseInt(a[2],10);
+  if(!y||!m||!d) return null;
+  if(y>2400) y-=543;
+  return Date.UTC(y,m-1,d);
+}
+function tatYMD(t){ var d=new Date(t); return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2); }
+function tatDays(r){
+  var c=tatParse(r.dc), e=tatParse(r.dr);
+  if(c==null||e==null) return null;
+  return Math.round((e-c)/86400000);
+}
+function tatTarget(){
+  var v=parseInt((document.getElementById('tat-target')||{}).value,10);
+  if(!v||v<1){ try{ v=parseInt(localStorage.getItem('cytopap_tat_target'),10); }catch(e){} }
+  return (v&&v>0)?v:7;
+}
+function tatSaveTarget(){
+  var v=parseInt(document.getElementById('tat-target').value,10);
+  if(v&&v>0){ try{ localStorage.setItem('cytopap_tat_target',String(v)); }catch(e){} }
+  renderTAT();
+}
+function tatQuantile(sorted,p){   // nearest-rank: ค่าที่เคส p×100% ออกผลภายใน
+  if(!sorted.length) return null;
+  var i=Math.ceil(p*sorted.length)-1;
+  return sorted[Math.min(sorted.length-1,Math.max(0,i))];
+}
+function tatMedian(sorted){
+  var n=sorted.length; if(!n) return null;
+  return n%2 ? sorted[(n-1)/2] : (sorted[n/2-1]+sorted[n/2])/2;
+}
+function tatStats(days,target){
+  var s=days.slice().sort(function(a,b){return a-b;});
+  var n=s.length, sum=0, within=0;
+  s.forEach(function(d){ sum+=d; if(d<=target) within++; });
+  return { n:n, median:tatMedian(s), mean:n?sum/n:null, p90:tatQuantile(s,0.9),
+           max:n?s[n-1]:null, within:within, pct:n?within*100/n:null };
+}
+function tatFmt(v,dec){ if(v==null||isNaN(v)) return '—'; return dec? (Math.round(v*10)/10).toFixed(1) : String(Math.round(v*10)/10); }
+function tatPctColor(p){ if(p==null) return '#6b7a99'; return p>=90?'#1a7a3c':(p>=70?'#d68910':'#c0392b'); }
+
+function tatPreset(v){
+  var today=tatParse(thaiYMD()), from=null, to=today;
+  var d=new Date(today);
+  if(v==='3'||v==='6'||v==='12'){
+    var k=parseInt(v,10);
+    from=Date.UTC(d.getUTCFullYear(), d.getUTCMonth()-(k-1), 1);
+  } else if(v==='year'){
+    from=Date.UTC(d.getUTCFullYear(),0,1);
+  } else if(v==='all'){
+    from=null; to=null;
+  } else { renderTAT(); return; }
+  document.getElementById('tat-from').value=from!=null?tatYMD(from):'';
+  document.getElementById('tat-to').value=to!=null?tatYMD(to):'';
+  renderTAT();
+}
+
+function initTATPage(){
+  var tg=document.getElementById('tat-target');
+  if(tg && !tg.value) tg.value=tatTarget();
+  var f=document.getElementById('tat-from');
+  if(f && !f.value && document.getElementById('tat-preset').value!=='all'){
+    tatPreset(document.getElementById('tat-preset').value||'6'); return;
+  }
+  renderTAT();
+}
+
+function renderTAT(){
+  var target=tatTarget();
+  var from=tatParse((document.getElementById('tat-from')||{}).value);
+  var to=tatParse((document.getElementById('tat-to')||{}).value);
+
+  // คลินิก dropdown (จากข้อมูลจริง)
+  var cSel=document.getElementById('tat-clinic'); var prev=cSel.value;
+  var names={}; REC.forEach(function(r){ var n=(r.clinic||'').trim(); if(n) names[n]=1; });
+  var opts='<option value="">ทุกคลินิก</option>';
+  Object.keys(names).sort().forEach(function(n){ opts+='<option value="'+eh(n)+'">'+eh(n)+'</option>'; });
+  cSel.innerHTML=opts;
+  if(prev && names[prev]) cSel.value=prev;
+  var clinic=cSel.value;
+
+  // เคสในช่วง (ใช้วันรายงานผล ถ้าไม่มีใช้วันเก็บ)
+  var inRange=REC.filter(function(r){
+    if(r.examType==='biopsy') return false;
+    if(clinic && (r.clinic||'').trim()!==clinic) return false;
+    var t=tatParse(r.dr); if(t==null) t=tatParse(r.dc); if(t==null) return false;
+    if(from!=null && t<from) return false;
+    if(to!=null && t>to) return false;
+    return true;
+  });
+  var valid=[], issues=[];
+  inRange.forEach(function(r){
+    if(!r.dr) return;   // ยังไม่ออกผล → อยู่ในรายการเคสค้าง
+    var d=tatDays(r);
+    if(d==null) issues.push({r:r,why:'ไม่มีวันที่เก็บส่งตรวจ'});
+    else if(d<0) issues.push({r:r,why:'วันรายงานผลก่อนวันเก็บ ('+d+' วัน)'});
+    else {
+      if(d>60) issues.push({r:r,why:'TAT นานผิดปกติ ('+d+' วัน) — ตรวจวันที่อีกครั้ง'});
+      var x={r:r,d:d,t:null,l:null}, c=tatParse(r.dc), v=tatParse(r.rcv), e=tatParse(r.dr);
+      if(v!=null){
+        if(v<c||v>e) issues.push({r:r,why:'วันที่รับตัวอย่างไม่อยู่ระหว่างวันเก็บกับวันรายงานผล'});
+        else { x.t=Math.round((v-c)/86400000); x.l=Math.round((e-v)/86400000); }
+      }
+      valid.push(x);
+    }
+  });
+  window._tatValid=valid; window._tatTarget=target;
+
+  var st=tatStats(valid.map(function(x){return x.d;}),target);
+  var ok=st.pct!=null && st.pct>=90;
+  function tile(lbl,val,sub,hl){
+    return '<div class="card" style="margin:0;padding:16px;'+(hl?'border:2px solid '+hl+';':'')+'">'+
+      '<div style="font-size:12px;color:#6b7a99">'+lbl+'</div>'+
+      '<div style="font-size:28px;font-weight:800;color:'+(hl||'#0d1b3e')+';line-height:1.3">'+val+'</div>'+
+      '<div style="font-size:11.5px;color:#6b7a99">'+sub+'</div></div>';
+  }
+  document.getElementById('tat-kpi').innerHTML=
+    tile('จำนวนเคสที่รายงานผล',st.n.toLocaleString(),(clinic?eh(clinic):'ทุกคลินิก'))+
+    tile('TAT มัธยฐาน',tatFmt(st.median)+' <span style="font-size:15px">วัน</span>','ค่าเฉลี่ย '+tatFmt(st.mean,1)+' วัน')+
+    tile('90% ออกผลภายใน',tatFmt(st.p90)+' <span style="font-size:15px">วัน</span>','P90 · นานสุด '+tatFmt(st.max)+' วัน')+
+    tile('ทันเป้า ≤ '+target+' วัน',st.pct==null?'—':tatFmt(st.pct,1)+'%',ok?'✅ ผ่านเกณฑ์ ≥ 90%':'⚠️ ต่ำกว่าเกณฑ์ 90%',st.n?tatPctColor(st.pct):null)+
+    tile('เคสเกินเป้า',(st.n-st.within).toLocaleString(),'จากทั้งหมด '+st.n.toLocaleString()+' เคส');
+  var split=valid.filter(function(x){return x.l!=null;});
+  if(split.length){
+    var sT=tatStats(split.map(function(x){return x.t;}),target), sL=tatStats(split.map(function(x){return x.l;}),target);
+    document.getElementById('tat-kpi').innerHTML+=
+      tile('ขนส่ง (เก็บ→รับ) มัธยฐาน',tatFmt(sT.median)+' <span style="font-size:15px">วัน</span>','P90 '+tatFmt(sT.p90)+' วัน · '+split.length.toLocaleString()+' เคสที่มีวันรับ')+
+      tile('ในแล็บ (รับ→ผล) มัธยฐาน',tatFmt(sL.median)+' <span style="font-size:15px">วัน</span>','P90 '+tatFmt(sL.p90)+' วัน · เทียบเกณฑ์ CAP ได้');
+  }
+  window._tatHasSplit=split.length>0;
+  renderTATPending(clinic,target);
+
+  var iss=document.getElementById('tat-issues');
+  if(issues.length){
+    iss.innerHTML='<div class="card" style="border:1.5px solid #f8c471"><div class="card-body" style="padding:12px 16px;font-size:13px">'+
+      '<details><summary style="cursor:pointer;font-weight:700;color:#9c640c">⚠️ ข้อมูลวันที่ไม่ครบหรือผิดปกติ '+issues.length+' เคส (ไม่นับใน TAT ยกเว้นเคสที่นานผิดปกติ) — กดเพื่อดู</summary>'+
+      '<div style="margin-top:8px;max-height:220px;overflow:auto">'+issues.slice(0,300).map(function(x){
+        return '<div style="padding:3px 0;border-bottom:1px solid #f3f3f3">No.'+eh(cytoDisp(x.r)||'-')+' · '+eh(x.r.name||'-')+' · '+eh(x.r.clinic||'-')+' · เก็บ '+(fd(x.r.dc)||'—')+' · รายงาน '+(fd(x.r.dr)||'—')+' — <b>'+x.why+'</b></div>';
+      }).join('')+'</div></details></div></div>';
+  } else iss.innerHTML='';
+
+  // ── กราฟแนวโน้มรายเดือน
+  var thM=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  var byM={};
+  valid.forEach(function(x){ var t=new Date(tatParse(x.r.dr)); var k=t.getUTCFullYear()*100+t.getUTCMonth(); (byM[k]=byM[k]||[]).push(x.d); });
+  var mk=Object.keys(byM).map(Number).sort(function(a,b){return a-b;});
+  var mLabels=mk.map(function(k){ return thM[k%100]+' '+String(Math.floor(k/100)+543).slice(-2); });
+  var mMed=[], mP90=[], mPct=[];
+  mk.forEach(function(k){ var s=tatStats(byM[k],target); mMed.push(s.median); mP90.push(s.p90); mPct.push(Math.round(s.pct*10)/10); });
+  if(typeof Chart!=='undefined'){
+    var c1=document.getElementById('chart-tat-trend'); var e1=Chart.getChart(c1); if(e1) e1.destroy();
+    new Chart(c1,{type:'line',data:{labels:mLabels,datasets:[
+      {label:'มัธยฐาน (วัน)',data:mMed,borderColor:'#1a3a6e',backgroundColor:'#1a3a6e',borderWidth:3,tension:.2},
+      {label:'P90 (วัน)',data:mP90,borderColor:'#7fa6d9',backgroundColor:'#7fa6d9',borderWidth:2,tension:.2},
+      {label:'เป้าหมาย '+target+' วัน',data:mk.map(function(){return target;}),borderColor:'#e67e22',borderDash:[6,4],borderWidth:2,pointRadius:0}
+    ]},options:{responsive:true,plugins:{legend:{position:'top'},tooltip:{callbacks:{afterBody:function(it){ var i=it[0].dataIndex; return 'ทันเป้า '+mPct[i]+'% · '+byM[mk[i]].length+' เคส'; }}}},
+      scales:{y:{beginAtZero:true,title:{display:true,text:'วัน'}}}}});
+
+    var maxB=Math.max(14,target+3), hLabels=[], hData=[], hCol=[];
+    for(var i=0;i<=maxB;i++){ hLabels.push(i===maxB?i+'+':String(i)); hData.push(0); hCol.push(i<=target?'#1a3a6e':'#e67e22'); }
+    valid.forEach(function(x){ hData[Math.min(x.d,maxB)]++; });
+    var c2=document.getElementById('chart-tat-hist'); var e2=Chart.getChart(c2); if(e2) e2.destroy();
+    new Chart(c2,{type:'bar',data:{labels:hLabels,datasets:[{label:'จำนวนเคส',data:hData,backgroundColor:hCol}]},
+      options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{title:function(it){return 'TAT '+it[0].label+' วัน';}}}},
+      scales:{x:{title:{display:true,text:'จำนวนวัน (น้ำเงิน = ทันเป้า, ส้ม = เกินเป้า)'}},y:{beginAtZero:true,ticks:{precision:0}}}}});
+  }
+
+  // ── ตารางรายคลินิก
+  var byC={}, byCT={}, byCL={};
+  valid.forEach(function(x){ var n=(x.r.clinic||'').trim()||'(ไม่ระบุคลินิก)'; (byC[n]=byC[n]||[]).push(x.d);
+    if(x.l!=null){ (byCT[n]=byCT[n]||[]).push(x.t); (byCL[n]=byCL[n]||[]).push(x.l); } });
+  var cRows=Object.keys(byC).map(function(n){ var s=tatStats(byC[n],target); s.name=n;
+      s.tMed=byCT[n]?tatStats(byCT[n],target).median:null; s.lMed=byCL[n]?tatStats(byCL[n],target).median:null; return s; })
+    .sort(function(a,b){ return b.n-a.n; });
+  var th='style="padding:9px 10px;text-align:right;background:#f7f9fd;border-bottom:2px solid #e0e8f5;font-size:12px;white-space:nowrap"';
+  var td='style="padding:8px 10px;text-align:right;border-bottom:1px solid #eef2f8;font-size:13px"';
+  var html='<table style="width:100%;border-collapse:collapse;min-width:640px"><thead><tr>'+
+    '<th style="padding:9px 10px;text-align:left;background:#f7f9fd;border-bottom:2px solid #e0e8f5;font-size:12px">คลินิก</th>'+
+    '<th '+th+'>จำนวนเคส</th><th '+th+'>มัธยฐาน</th><th '+th+'>เฉลี่ย</th><th '+th+'>P90</th><th '+th+'>นานสุด</th>'+
+    (window._tatHasSplit?'<th '+th+'>ขนส่ง (มัธยฐาน)</th><th '+th+'>ในแล็บ (มัธยฐาน)</th>':'')+
+    '<th style="padding:9px 10px;text-align:left;background:#f7f9fd;border-bottom:2px solid #e0e8f5;font-size:12px;min-width:170px">% ทันเป้า ≤ '+target+' วัน</th></tr></thead><tbody>';
+  cRows.forEach(function(s){
+    var col=tatPctColor(s.pct), w=Math.max(0,Math.min(100,s.pct||0));
+    html+='<tr><td style="padding:8px 10px;border-bottom:1px solid #eef2f8;font-size:13px;font-weight:600">'+eh(s.name)+'</td>'+
+      '<td '+td+'>'+s.n.toLocaleString()+'</td><td '+td+'>'+tatFmt(s.median)+'</td><td '+td+'>'+tatFmt(s.mean,1)+'</td>'+
+      '<td '+td+'>'+tatFmt(s.p90)+'</td><td '+td+'>'+tatFmt(s.max)+'</td>'+
+      (window._tatHasSplit?'<td '+td+'>'+tatFmt(s.tMed)+'</td><td '+td+'>'+tatFmt(s.lMed)+'</td>':'')+
+      '<td style="padding:8px 10px;border-bottom:1px solid #eef2f8"><div style="display:flex;align-items:center;gap:8px">'+
+      '<div style="flex:1;height:10px;background:#eef2f8;border-radius:5px;overflow:hidden;min-width:70px"><div style="width:'+w+'%;height:100%;background:'+col+'"></div></div>'+
+      '<b style="color:'+col+';font-size:13px;min-width:48px;text-align:right">'+tatFmt(s.pct,1)+'%</b></div></td></tr>';
+  });
+  if(!cRows.length) html+='<tr><td colspan="9" style="padding:24px;text-align:center;color:#6b7a99">ไม่มีข้อมูลในช่วงที่เลือก</td></tr>';
+  else html+='<tr style="font-weight:800;background:#f7f9fd"><td style="padding:9px 10px;border-top:2px solid #0d1b3e">รวม</td>'+
+    '<td '+td.replace('style="','style="border-top:2px solid #0d1b3e;')+'>'+st.n.toLocaleString()+'</td><td '+td.replace('style="','style="border-top:2px solid #0d1b3e;')+'>'+tatFmt(st.median)+'</td>'+
+    '<td '+td.replace('style="','style="border-top:2px solid #0d1b3e;')+'>'+tatFmt(st.mean,1)+'</td><td '+td.replace('style="','style="border-top:2px solid #0d1b3e;')+'>'+tatFmt(st.p90)+'</td>'+
+    '<td '+td.replace('style="','style="border-top:2px solid #0d1b3e;')+'>'+tatFmt(st.max)+'</td>'+
+    (window._tatHasSplit?'<td '+td.replace('style="','style="border-top:2px solid #0d1b3e;')+'></td><td '+td.replace('style="','style="border-top:2px solid #0d1b3e;')+'></td>':'')+
+    '<td style="padding:9px 10px;border-top:2px solid #0d1b3e;color:'+tatPctColor(st.pct)+'">'+tatFmt(st.pct,1)+'%</td></tr>';
+  html+='</tbody></table>';
+  document.getElementById('tat-clinic-table').innerHTML=html;
+
+  window._tatShow=100;
+  renderTATCases();
+}
+
+function tatCaseList(){
+  var valid=window._tatValid||[], target=window._tatTarget||7;
+  var q=((document.getElementById('tat-search')||{}).value||'').trim().toLowerCase();
+  var over=(document.getElementById('tat-over')||{}).checked;
+  var list=valid.filter(function(x){
+    if(over && x.d<=target) return false;
+    if(q){ var r=x.r; if((r.name||'').toLowerCase().indexOf(q)<0 && String(cytoDisp(r)).toLowerCase().indexOf(q)<0 && (r.clinic||'').toLowerCase().indexOf(q)<0) return false; }
+    return true;
+  });
+  list.sort(function(a,b){ var c=(tatParse(b.r.dr)||0)-(tatParse(a.r.dr)||0); if(c) return c; return (parseInt(b.r.cyto,10)||0)-(parseInt(a.r.cyto,10)||0); });
+  return list;
+}
+
+function renderTATCases(){
+  var host=document.getElementById('tat-cases'); if(!host) return;
+  var target=window._tatTarget||7, list=tatCaseList(), show=window._tatShow||100;
+  if(!list.length){ host.innerHTML='<div style="text-align:center;padding:24px;color:#6b7a99">ไม่พบเคส</div>'; return; }
+  var th='style="padding:9px 10px;text-align:left;background:#f7f9fd;border-bottom:2px solid #e0e8f5;font-size:12px;white-space:nowrap"';
+  var td='style="padding:7px 10px;border-bottom:1px solid #eef2f8;font-size:13px"';
+  var html='<div style="font-size:12px;color:#6b7a99;margin-bottom:6px">'+list.length.toLocaleString()+' เคส · เรียงจากวันรายงานผลล่าสุด</div>'+
+    '<table style="width:100%;border-collapse:collapse;min-width:900px"><thead><tr><th '+th+'>CYTO No.</th><th '+th+'>ชื่อ-สกุล</th><th '+th+'>คลินิก</th>'+
+    '<th '+th+'>วันเก็บส่งตรวจ</th><th '+th+'>วันรับ</th><th '+th+'>วันรายงานผล</th><th '+th.replace('left','right')+'>เก็บ→รับ</th><th '+th.replace('left','right')+'>รับ→ผล</th><th '+th.replace('left','right')+'>TAT รวม</th><th '+th+'>สถานะ</th></tr></thead><tbody>';
+  list.slice(0,show).forEach(function(x){
+    var r=x.r, late=x.d>target;
+    var badge=late
+      ? '<span class="badge" style="background:#fdecea;color:#c0392b">เกินเป้า '+(x.d-target)+' วัน</span>'
+      : '<span class="badge" style="background:#e6f9f0;color:#1a7a3c">ทันเป้า</span>';
+    html+='<tr><td '+td+'><b style="color:#1a3a6e">'+eh(cytoDisp(r)||'-')+'</b></td><td '+td+'>'+eh(r.name||'-')+'</td><td '+td+'>'+eh(r.clinic||'-')+'</td>'+
+      '<td '+td+'>'+(fd(r.dc)||'—')+'</td><td '+td+'>'+(fd(r.rcv)||'—')+'</td><td '+td+'>'+(fd(r.dr)||'—')+'</td>'+
+      '<td '+td.replace('style="','style="text-align:right;')+'>'+(x.t==null?'—':x.t)+'</td><td '+td.replace('style="','style="text-align:right;')+'>'+(x.l==null?'—':x.l)+'</td>'+
+      '<td '+td.replace('style="','style="text-align:right;font-weight:800;'+(late?'color:#c0392b;':''))+'>'+x.d+'</td><td '+td+'>'+badge+'</td></tr>';
+  });
+  html+='</tbody></table>';
+  if(list.length>show) html+='<div style="text-align:center;margin-top:12px"><button onclick="window._tatShow=(window._tatShow||100)+200;renderTATCases()" style="background:#f0f4f8;border:1.5px solid #d1dce8;border-radius:8px;padding:9px 18px;font-size:13px;font-weight:700;color:#1a3a6e;cursor:pointer;font-family:inherit">แสดงเพิ่ม ('+(list.length-show).toLocaleString()+' เคสที่เหลือ)</button></div>';
+  host.innerHTML=html;
+}
+
+function tatExportCSV(){
+  var target=window._tatTarget||7, list=tatCaseList();
+  if(!list.length){ toast('ไม่มีข้อมูลให้ส่งออก','e'); return; }
+  function q(v){ v=String(v==null?'':v); return '"'+v.replace(/"/g,'""')+'"'; }
+  var rows=[['CYTO No.','ชื่อ-สกุล','คลินิก','วันเก็บส่งตรวจ','วันรับตัวอย่าง','วันรายงานผล','เก็บ→รับ (วัน)','รับ→ผล (วัน)','TAT รวม (วัน)','สถานะ'].map(q).join(',')];
+  list.forEach(function(x){
+    var r=x.r;
+    rows.push([cytoDisp(r)||'',r.name||'',r.clinic||'',fd(r.dc)||'',fd(r.rcv)||'',fd(r.dr)||'',x.t==null?'':x.t,x.l==null?'':x.l,x.d,x.d>target?'เกินเป้า':'ทันเป้า'].map(q).join(','));
+  });
+  var blob=new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='TAT_'+thaiYMD()+'.csv'; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500);
+  toast('ส่งออก '+list.length+' เคสแล้ว','s');
+}
+
+// เคสค้างออกผล = มีวันเก็บ/วันรับ แต่ยังไม่มีวันรายงานผล (ต้องลงทะเบียนตอนรับตัวอย่างและเว้นวันรายงานผลไว้)
+function renderTATPending(clinic,target){
+  var host=document.getElementById('tat-pending'); if(!host) return;
+  var today=tatParse(thaiYMD());
+  var list=REC.filter(function(r){
+    if(r.examType==='biopsy' || r.dr) return false;
+    if(clinic && (r.clinic||'').trim()!==clinic) return false;
+    return tatParse(r.dc)!=null || tatParse(r.rcv)!=null;
+  }).map(function(r){
+    var c=tatParse(r.dc), v=tatParse(r.rcv);
+    return { r:r, age:c!=null?Math.round((today-c)/86400000):null, lab:v!=null?Math.round((today-v)/86400000):null };
+  }).sort(function(a,b){ return (b.age||0)-(a.age||0); });
+  if(!list.length){
+    host.innerHTML='<div style="color:#1a7a3c;font-weight:600;padding:6px 0">✅ ไม่มีเคสค้างออกผล</div>'+
+      '<div style="font-size:12px;color:#6b7a99">รายการนี้จะแสดงเคสเมื่อลงทะเบียนตอนรับตัวอย่าง แล้วเว้นช่อง "วันที่รายงานผล" ไว้ก่อน</div>';
+    return;
+  }
+  var th='style="padding:8px 10px;text-align:left;background:#f7f9fd;border-bottom:2px solid #e0e8f5;font-size:12px;white-space:nowrap"';
+  var td='style="padding:7px 10px;border-bottom:1px solid #eef2f8;font-size:13px"';
+  var over=list.filter(function(x){return x.age!=null&&x.age>target;}).length;
+  var near=list.filter(function(x){return x.age!=null&&x.age<=target&&x.age>=target-1;}).length;
+  var html='<div style="font-size:13px;margin-bottom:8px">ค้าง <b>'+list.length+'</b> เคส · <b style="color:#c0392b">เกินเป้าแล้ว '+over+'</b> · <b style="color:#d68910">ใกล้ครบเป้า '+near+'</b></div>'+
+    '<table style="width:100%;border-collapse:collapse;min-width:640px"><thead><tr><th '+th+'>CYTO No.</th><th '+th+'>ชื่อ-สกุล</th><th '+th+'>คลินิก</th><th '+th+'>วันเก็บ</th><th '+th+'>วันรับ</th><th '+th.replace('left','right')+'>ค้างมาแล้ว (วัน)</th><th '+th+'></th></tr></thead><tbody>';
+  list.slice(0,200).forEach(function(x){
+    var r=x.r, col=x.age==null?'#1a3a6e':(x.age>target?'#c0392b':(x.age>=target-1?'#d68910':'#1a3a6e'));
+    html+='<tr><td '+td+'><b style="color:#1a3a6e">'+eh(cytoDisp(r)||'-')+'</b></td><td '+td+'>'+eh(r.name||'-')+'</td><td '+td+'>'+eh(r.clinic||'-')+'</td>'+
+      '<td '+td+'>'+(fd(r.dc)||'—')+'</td><td '+td+'>'+(fd(r.rcv)||'—')+'</td>'+
+      '<td '+td.replace('style="','style="text-align:right;font-weight:800;color:'+col+';')+'>'+(x.age==null?'—':x.age)+'</td>'+
+      '<td '+td+'><button onclick="editRec(\''+eh(String(r._id))+'\')" style="background:#f0f4f8;border:1.5px solid #d1dce8;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;color:#1a3a6e;cursor:pointer;font-family:inherit">ออกผล</button></td></tr>';
+  });
+  host.innerHTML=html+'</tbody></table>';
+}
+
+// ─── งานคุณภาพ (QA) ──────────────────────────────────────────────
+// ข้อมูล QA เก็บใน r.qa = { rs:{rescreen}, hx:{ผลชิ้นเนื้อ}, lb:{ทบทวนย้อนหลัง}, cr:{แจ้งผลวิกฤต} }
+// อ้างอิง: CLIA 42 CFR 493.1274 (c)(1)(2)(3)(5)(6),(d) · CAP CYP.07600 · ISO 15189:2022
+var QA_NEG='Negative for Intraepithelial Lesion or Malignancy';
+var QA_TABS=[
+  {id:'rs',  label:'🔁 Rescreen 10%'},
+  {id:'hx',  label:'🔬 Cyto-Histo'},
+  {id:'lb',  label:'⏪ ทบทวนย้อนหลัง 5 ปี'},
+  {id:'cr',  label:'📞 แจ้งผลวิกฤต'},
+  {id:'sc',  label:'👩‍🔬 รายผู้อ่าน & ภาระงาน'},
+  {id:'rp',  label:'🖨️ รายงานประจำปี'}
+];
+window._qaTab=window._qaTab||'rs';
+// ค่าคำนวณชั่วคราว — เก็บแยกจาก record เพื่อไม่ให้ถูกบันทึกลงเครื่อง/Cloud
+var QA_TMP=(typeof WeakMap!=='undefined')?new WeakMap():null;
+function qaTmp(r){ if(!QA_TMP) return {}; var o=QA_TMP.get(r); if(!o){ o={}; QA_TMP.set(r,o); } return o; }
+
+function qaIsPap(r){ return r && r.examType!=='biopsy' && examDefOf(r).hasPap; }
+function qaIsNeg(r){ return r.cat===QA_NEG; }
+function qaDate(r){ var t=tatParse(r.dr); return t!=null?t:tatParse(r.dc); }
+// ระดับผลตรวจทางเซลล์วิทยา (เรียงจากรุนแรงมากไปน้อย)
+function qaGrade(r){
+  if(!r || r.cat!=='Epithelial Cell Abnormality') return '';
+  var q=r.sqm||'', g=r.gln||'';
+  if(q.indexOf('(SCC)')>=0 || /carcinoma/i.test(q)) return 'SCC';
+  if(/adenocarcinoma/i.test(g)) return 'ADENO';
+  if(/in situ|AIS/i.test(g)) return 'AIS';
+  if(q.indexOf('(HSIL)')>=0) return 'HSIL';
+  if(/atypical (glandular|endocervical|endometrial)/i.test(g)) return 'AGC';
+  if(q.indexOf('(ASC-H)')>=0) return 'ASC-H';
+  if(q.indexOf('(LSIL)')>=0) return 'LSIL';
+  if(q.indexOf('(ASC-US)')>=0) return 'ASC-US';
+  return 'ABN';
+}
+var QA_GRADE_LABEL={SCC:'SCC (มะเร็ง)',ADENO:'Adenocarcinoma',AIS:'AIS',HSIL:'HSIL',AGC:'AGC','ASC-H':'ASC-H',LSIL:'LSIL','ASC-US':'ASC-US',ABN:'ผิดปกติอื่น'};
+function qaIsHighGrade(g){ return g==='HSIL'||g==='SCC'||g==='ADENO'||g==='AIS'; }
+
+// จับคู่ผู้ป่วยคนเดิม: ชื่อเหมือนกัน (ตัดคำนำหน้า/ช่องว่าง) หรือเบอร์โทรตรงกัน (≥ 9 หลัก)
+function qaNameKey(r){ return String(r.name||'').replace(/^(คุณ|นางสาว|นาง|น\.ส\.|นาย|ด\.ญ\.|Mrs?\.?|Ms\.?|Miss)\s*/i,'').replace(/\s+/g,'').toLowerCase(); }
+function qaPhoneKey(r){ var p=String(r.phone||'').replace(/\D/g,''); return p.length>=9?p.slice(-9):''; }
+
+function qaPeriod(){
+  var y=parseInt((document.getElementById('qa-year')||{}).value,10);
+  var m=parseInt((document.getElementById('qa-month')||{}).value,10);
+  var from, to;
+  if(!y) return {from:null,to:null,label:'ทั้งหมด'};
+  if(m){ from=Date.UTC(y,m-1,1); to=Date.UTC(y,m,0); }
+  else { from=Date.UTC(y,0,1); to=Date.UTC(y,11,31); }
+  var thM=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  return {from:from,to:to,y:y,m:m,label:(m?thM[m-1]+' ':'ปี ')+(y+543)};
+}
+function qaPeriodRecs(){
+  var p=qaPeriod();
+  return REC.filter(function(r){
+    var t=qaDate(r); if(t==null) return false;
+    return (p.from==null||t>=p.from) && (p.to==null||t<=p.to);
+  });
+}
+function qaSearchOk(r){
+  var q=((document.getElementById('qa-search')||{}).value||'').trim().toLowerCase(); if(!q) return true;
+  return (r.name||'').toLowerCase().indexOf(q)>=0 || String(cytoDisp(r)).toLowerCase().indexOf(q)>=0 ||
+         (r.clinic||'').toLowerCase().indexOf(q)>=0 || (r.rn||'').toLowerCase().indexOf(q)>=0;
+}
+function qaId(r){ return String(r._id||'').replace(/[^\w\-]/g,''); }
+function qaPct(a,b){ return b?(a*100/b):null; }
+function qaPctStr(a,b){ var p=qaPct(a,b); return p==null?'—':(Math.round(p*10)/10).toFixed(1)+'%'; }
+
+// ── บันทึกข้อมูล QA ลง record + ซิงค์ (หน่วงรวบหลายการแก้เป็นครั้งเดียว)
+var _qaPushT=null;
+function qaQueuePush(){
+  if(_qaPushT) clearTimeout(_qaPushT);
+  _qaPushT=setTimeout(function(){
+    _qaPushT=null;
+    pushToJb().then(function(ok){ if(!ok) warnUnsynced('งาน QA'); }).catch(function(){ warnUnsynced('งาน QA'); });
+  },1500);
+}
+function qaSet(id,key,field,val,silent){
+  if(isReadOnly()){ toast('โหมดอ่านอย่างเดียว แก้ไขไม่ได้','e'); return; }
+  var r=findById(id); if(!r){ toast('ไม่พบข้อมูล','e'); return; }
+  r.qa=r.qa||{}; r.qa[key]=r.qa[key]||{};
+  r.qa[key][field]=val;
+  r.qa[key].by=currentUser(); r.qa[key].at=new Date().toISOString();
+  r._editedAt=new Date().toISOString();
+  saveLocal();
+  var names={rs:'Rescreen',hx:'ผลชิ้นเนื้อ',lb:'ทบทวนย้อนหลัง',cr:'แจ้งผลวิกฤต'};
+  auditLog('edit', r, 'QA '+(names[key]||key)+': '+field+' = '+(val===''?'(ว่าง)':val));
+  qaQueuePush();
+  if(!silent) renderQA();
+}
+
+function initQAPage(){
+  var sel=document.getElementById('qa-year');
+  var ys={}; REC.forEach(function(r){ var t=qaDate(r); if(t!=null) ys[new Date(t).getUTCFullYear()]=1; });
+  var cy=thaiYear(); ys[cy]=1;
+  var prev=sel.value;
+  sel.innerHTML=Object.keys(ys).map(Number).sort(function(a,b){return b-a;})
+    .map(function(y){ return '<option value="'+y+'">'+(y+543)+'</option>'; }).join('');
+  sel.value=prev&&ys[prev]?prev:String(cy);
+  renderQA();
+}
+function qaTab(id){ window._qaTab=id; renderQA(); }
+
+function renderQA(){
+  var tabs=document.getElementById('qa-tabs'); if(!tabs) return;
+  tabs.innerHTML=QA_TABS.map(function(t){
+    var on=t.id===window._qaTab;
+    return '<button onclick="qaTab(\''+t.id+'\')" style="padding:9px 14px;min-height:40px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;'+
+      (on?'background:#1a3a6e;color:#fff;border:1.5px solid #1a3a6e':'background:#fff;color:#1a3a6e;border:1.5px solid #d1dce8')+'">'+t.label+'</button>';
+  }).join('');
+  var f={rs:qaRenderRescreen,hx:qaRenderHisto,lb:qaRenderLookback,cr:qaRenderCritical,sc:qaRenderScreeners,rp:qaRenderReportTab}[window._qaTab];
+  document.getElementById('qa-body').innerHTML=f?f():'';
+}
+
+// ── ชิ้นส่วน UI
+var QA_TH='style="padding:8px 10px;text-align:left;background:#f7f9fd;border-bottom:2px solid #e0e8f5;font-size:12px;white-space:nowrap"';
+var QA_TD='style="padding:7px 10px;border-bottom:1px solid #eef2f8;font-size:13px;vertical-align:top"';
+function qaTiles(arr){
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">'+arr.map(function(t){
+    return '<div class="card" style="margin:0;padding:14px;'+(t.col?'border:2px solid '+t.col+';':'')+'"><div style="font-size:12px;color:#6b7a99">'+t.l+'</div>'+
+      '<div style="font-size:24px;font-weight:800;color:'+(t.col||'#0d1b3e')+';line-height:1.3">'+t.v+'</div>'+
+      (t.s?'<div style="font-size:11.5px;color:#6b7a99">'+t.s+'</div>':'')+'</div>';
+  }).join('')+'</div>';
+}
+function qaCard(title,body,note){
+  return '<div class="card"><div class="card-head">'+title+'</div><div class="card-body" style="overflow-x:auto">'+
+    (note?'<div style="font-size:12.5px;color:#4a5568;background:#f7f9fd;border-radius:8px;padding:10px 12px;margin-bottom:12px;line-height:1.6">'+note+'</div>':'')+body+'</div></div>';
+}
+function qaSelect(opts,val,onchg,ro){
+  return '<select class="qe-inp" style="min-width:150px" onchange="'+onchg+'"'+(ro?' disabled':'')+'>'+opts.map(function(o){
+    return '<option value="'+o[0]+'"'+(String(val||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';
+  }).join('')+'</select>';
+}
+function qaBadge(txt,col,bg){ return '<span class="badge" style="background:'+bg+';color:'+col+'">'+txt+'</span>'; }
+function qaEditBtn(r,label){ return '<button onclick="editRec(\''+qaId(r)+'\')" style="background:#f0f4f8;border:1.5px solid #d1dce8;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;color:#1a3a6e;cursor:pointer;font-family:inherit;white-space:nowrap">'+(label||'แก้ไขผล')+'</button>'; }
+function qaMore(n,shown){ return n>shown?'<div style="font-size:12px;color:#6b7a99;margin-top:8px">แสดง '+shown+' จาก '+n.toLocaleString()+' เคส — ใช้ช่องค้นหาเพื่อหาเคสอื่น</div>':''; }
+
+// ══ A1: Rescreen ≥ 10% ของเคส Negative ═══════════════════════════
+var QA_RS_OPTS=[['','— ยังไม่อ่านซ้ำ —'],['NEG','ยืนยัน Negative'],['ASC-US','เปลี่ยนเป็น ASC-US'],['LSIL','เปลี่ยนเป็น LSIL'],['ASC-H','เปลี่ยนเป็น ASC-H'],['HSIL','เปลี่ยนเป็น HSIL'],['AGC','เปลี่ยนเป็น AGC'],['SCC','เปลี่ยนเป็น SCC/มะเร็ง'],['UNSAT','เปลี่ยนเป็น Unsatisfactory']];
+function qaRsHighRiskMap(){
+  // ผู้ป่วยที่เคยมีผลผิดปกติ (ใช้เลือกเคสเสี่ยงสูงก่อน)
+  var m={}; REC.forEach(function(r){ if(r.cat==='Epithelial Cell Abnormality'){ var k=qaNameKey(r); if(k.length>=4) m[k]=1; } }); return m;
+}
+function qaRsReason(r,hm){
+  if(r.hr==='Detected') return 'HPV ตรวจพบ';
+  var k=qaNameKey(r); if(k.length>=4 && hm[k]) return 'เคยมีผลผิดปกติ';
+  return '';
+}
+function qaRescreenStats(recs){
+  var pool=recs.filter(function(r){ return qaIsPap(r) && qaIsNeg(r); });
+  var sel=pool.filter(function(r){ return r.qa&&r.qa.rs&&r.qa.rs.sel; });
+  var done=sel.filter(function(r){ return r.qa.rs.res; });
+  var chg=done.filter(function(r){ return r.qa.rs.res!=='NEG'; });
+  var sil=chg.filter(function(r){ return ['LSIL','HSIL','SCC','AGC','ASC-H'].indexOf(r.qa.rs.res)>=0; });
+  return {pool:pool,sel:sel,done:done,chg:chg,sil:sil};
+}
+function qaRsAuto(){
+  if(isReadOnly()){ toast('โหมดอ่านอย่างเดียว','e'); return; }
+  var st=qaRescreenStats(qaPeriodRecs());
+  var need=Math.ceil(st.pool.length*0.10)-st.sel.length;
+  if(need<=0){ toast('เลือกครบ 10% แล้ว ('+st.sel.length+' จาก '+st.pool.length+' เคส)','i'); return; }
+  var hm=qaRsHighRiskMap();
+  var free=st.pool.filter(function(r){ return !(r.qa&&r.qa.rs&&r.qa.rs.sel); });
+  var hi=free.filter(function(r){ return qaRsReason(r,hm); });
+  var lo=free.filter(function(r){ return !qaRsReason(r,hm); });
+  for(var i=lo.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=lo[i]; lo[i]=lo[j]; lo[j]=t; }
+  var pick=hi.concat(lo).slice(0,need), now=new Date().toISOString(), who=currentUser();
+  pick.forEach(function(r){
+    r.qa=r.qa||{}; r.qa.rs=r.qa.rs||{};
+    r.qa.rs.sel=1; r.qa.rs.why=qaRsReason(r,hm)||'สุ่ม'; r.qa.rs.selAt=now; r.qa.rs.selBy=who; r._editedAt=now;
+  });
+  saveLocal();
+  auditLog('edit',null,'QA Rescreen: เลือก '+pick.length+' เคส ('+qaPeriod().label+') — เสี่ยงสูง '+Math.min(hi.length,pick.length)+' เคส');
+  qaQueuePush();
+  toast('เลือกเคสอ่านซ้ำเพิ่ม '+pick.length+' เคส (เสี่ยงสูงก่อน แล้วสุ่ม)','s',4000);
+  renderQA();
+}
+function qaRsToggle(id,on){
+  var r=findById(id); if(!r) return;
+  if(on){ qaSet(id,'rs','why',(r.qa&&r.qa.rs&&r.qa.rs.why)||'เลือกเอง',true); qaSet(id,'rs','sel',1); }
+  else qaSet(id,'rs','sel',0);
+}
+function qaRsResult(id,v){
+  qaSet(id,'rs','res',v);
+  if(v && v!=='NEG') toast('ผลอ่านซ้ำเปลี่ยน — กด "แก้ไขผล" เพื่อออกรายงานฉบับแก้ไข และแจ้งคลินิก','e',6000);
+}
+function qaRenderRescreen(){
+  var ro=isReadOnly();
+  var st=qaRescreenStats(qaPeriodRecs()), hm=qaRsHighRiskMap();
+  var pctSel=qaPct(st.sel.length,st.pool.length), ok=pctSel!=null&&pctSel>=10;
+  var view=window._qaRsView||'sel';
+  var html=qaTiles([
+    {l:'เคส Negative ในช่วงนี้',v:st.pool.length.toLocaleString(),s:qaPeriod().label},
+    {l:'เลือกอ่านซ้ำ',v:st.sel.length.toLocaleString(),s:qaPctStr(st.sel.length,st.pool.length)+' ของเคส Negative · เป้า ≥ 10%',col:st.pool.length?(ok?'#1a7a3c':'#c0392b'):null},
+    {l:'อ่านซ้ำแล้ว',v:st.done.length.toLocaleString(),s:'ค้างอ่าน '+(st.sel.length-st.done.length)+' เคส'},
+    {l:'ผลเปลี่ยนหลังอ่านซ้ำ',v:st.chg.length.toLocaleString(),s:'เป็น LSIL ขึ้นไป '+st.sil.length+' เคส',col:st.chg.length?'#c0392b':null}
+  ]);
+  var bar='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">'+
+    (ro?'':'<button onclick="qaRsAuto()" style="background:#1a3a6e;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;min-height:40px">🎲 เลือกเคสให้ครบ 10% (เสี่ยงสูงก่อน + สุ่ม)</button>')+
+    qaSelect([['sel','แสดง: เคสที่เลือกแล้ว'],['pending','แสดง: ค้างอ่านซ้ำ'],['chg','แสดง: ผลเปลี่ยน'],['all','แสดง: Negative ทั้งหมด (เลือกเองได้)']],view,"window._qaRsView=this.value;renderQA()")+'</div>';
+  var list=(view==='all'?st.pool:view==='pending'?st.sel.filter(function(r){return !r.qa.rs.res;}):view==='chg'?st.chg:st.sel).filter(qaSearchOk)
+    .sort(function(a,b){ return (qaDate(b)||0)-(qaDate(a)||0); });
+  var rows=list.slice(0,200).map(function(r){
+    var rs=(r.qa&&r.qa.rs)||{}, id=qaId(r);
+    var why=rs.why||qaRsReason(r,hm);
+    var chk=view==='all'?'<td '+QA_TD+'><input type="checkbox" style="width:18px;height:18px" '+(rs.sel?'checked':'')+(ro?' disabled':'')+' onchange="qaRsToggle(\''+id+'\',this.checked)" aria-label="เลือกอ่านซ้ำ"></td>':'';
+    var res=rs.sel?qaSelect(QA_RS_OPTS,rs.res,"qaRsResult('"+id+"',this.value)",ro):'<span style="color:#93a1bb">—</span>';
+    return '<tr>'+chk+'<td '+QA_TD+'><b style="color:#1a3a6e">'+eh(cytoDisp(r)||'-')+'</b></td><td '+QA_TD+'>'+eh(r.name||'-')+'</td><td '+QA_TD+'>'+eh(r.clinic||'-')+'</td>'+
+      '<td '+QA_TD+'>'+(fd(r.dr)||'—')+'</td><td '+QA_TD+'>'+eh(r.rn||'-')+'</td><td '+QA_TD+'>'+(why?qaBadge(eh(why),'#9c640c','#fef5e7'):'')+'</td>'+
+      '<td '+QA_TD+'>'+res+'</td><td '+QA_TD+'>'+(rs.res&&rs.res!=='NEG'?qaEditBtn(r):'')+'</td></tr>';
+  }).join('');
+  var table=list.length?'<table style="width:100%;border-collapse:collapse;min-width:860px"><thead><tr>'+(view==='all'?'<th '+QA_TH+'>เลือก</th>':'')+
+    '<th '+QA_TH+'>CYTO No.</th><th '+QA_TH+'>ชื่อ-สกุล</th><th '+QA_TH+'>คลินิก</th><th '+QA_TH+'>วันรายงานผล</th><th '+QA_TH+'>ผู้อ่าน</th><th '+QA_TH+'>เหตุผลที่เลือก</th><th '+QA_TH+'>ผลอ่านซ้ำ</th><th '+QA_TH+'></th></tr></thead><tbody>'+rows+'</tbody></table>'+qaMore(list.length,200)
+    :'<div style="text-align:center;padding:24px;color:#6b7a99">ไม่มีเคสในมุมมองนี้'+(view==='sel'&&st.pool.length?' — กดปุ่ม "เลือกเคสให้ครบ 10%"':'')+'</div>';
+  return html+qaCard('🔁 อ่านซ้ำเคส Negative อย่างน้อย 10%',bar+table,
+    '<b>ข้อกำหนด (CLIA 42 CFR 493.1274(c)(1)):</b> สุ่มอ่านซ้ำเคส Negative อย่างน้อย 10% โดยรวมเคสความเสี่ยงสูง และ<b>ต้องอ่านซ้ำให้เสร็จก่อนออกผล</b> · '+
+    'ระบบเลือกเคส HPV ตรวจพบ และผู้ป่วยที่เคยมีผลผิดปกติก่อน แล้วสุ่มส่วนที่เหลือ · ถ้าผลเปลี่ยน ให้แก้ไขรายงานและแจ้งคลินิก');
+}
+
+// ══ A2: Cyto-Histo Correlation ═══════════════════════════════════
+var QA_HX_OPTS=[['','— ยังไม่บันทึก —'],['NOBX','ไม่ได้ส่งชิ้นเนื้อ'],['WAIT','รอผลชิ้นเนื้อ'],['NEG','ไม่พบรอยโรค'],['CIN1','CIN 1 / LSIL'],['CIN2','CIN 2'],['CIN3','CIN 3 / CIS'],['AIS','AIS'],['SCC','SCC'],['ADENO','Adenocarcinoma']];
+var QA_HX_LABEL={}; QA_HX_OPTS.forEach(function(o){ QA_HX_LABEL[o[0]]=o[1]; });
+function qaHxAvail(h){ return ['NEG','CIN1','CIN2','CIN3','AIS','SCC','ADENO'].indexOf(h)>=0; }
+function qaHxConc(h){ return ['CIN2','CIN3','AIS','SCC','ADENO'].indexOf(h)>=0; }
+function qaHistoStats(recs){
+  var cases=recs.filter(function(r){ var g=qaGrade(r); return qaIsHighGrade(g)||g==='ASC-H'||g==='AGC'; });
+  var av=cases.filter(function(r){ return r.qa&&r.qa.hx&&qaHxAvail(r.qa.hx.res); });
+  var conc=av.filter(function(r){ return qaHxConc(r.qa.hx.res); });
+  var disc=av.filter(function(r){ return !qaHxConc(r.qa.hx.res); });
+  var hg=cases.filter(function(r){ return qaIsHighGrade(qaGrade(r)); });
+  var hgAv=hg.filter(function(r){ return r.qa&&r.qa.hx&&qaHxAvail(r.qa.hx.res); });
+  var hgDisc=hgAv.filter(function(r){ return !qaHxConc(r.qa.hx.res); });
+  var hgConc=hgAv.filter(function(r){ return qaHxConc(r.qa.hx.res); });
+  return {cases:cases,av:av,conc:conc,disc:disc,hg:hg,hgAv:hgAv,hgDisc:hgDisc,hgConc:hgConc};
+}
+function qaRenderHisto(){
+  var ro=isReadOnly(), st=qaHistoStats(qaPeriodRecs());
+  var html=qaTiles([
+    {l:'เคส HSIL+ / ASC-H / AGC',v:st.cases.length.toLocaleString(),s:'HSIL ขึ้นไป '+st.hg.length+' เคส'},
+    {l:'มีผลชิ้นเนื้อเทียบ',v:st.av.length.toLocaleString(),s:qaPctStr(st.av.length,st.cases.length)+' ของเคสทั้งหมด'},
+    {l:'ผลตรงกัน (CIN2+)',v:qaPctStr(st.conc.length,st.av.length),s:st.conc.length+' จาก '+st.av.length+' เคส',col:st.av.length?'#1a7a3c':null},
+    {l:'ผลไม่ตรงกัน',v:st.disc.length.toLocaleString(),s:'ต้องทบทวนสาเหตุ',col:st.disc.length?'#c0392b':null},
+    {l:'PPV ของ HSIL+ ต่อ CIN2+',v:qaPctStr(st.hgConc.length,st.hgAv.length),s:'จาก '+st.hgAv.length+' เคส HSIL+ ที่มีผลชิ้นเนื้อ'}
+  ]);
+  var list=st.cases.filter(qaSearchOk).sort(function(a,b){
+    var pa=(a.qa&&a.qa.hx&&a.qa.hx.res)?1:0, pb=(b.qa&&b.qa.hx&&b.qa.hx.res)?1:0; if(pa!==pb) return pa-pb;
+    return (qaDate(b)||0)-(qaDate(a)||0);
+  });
+  var rows=list.slice(0,200).map(function(r){
+    var hx=(r.qa&&r.qa.hx)||{}, id=qaId(r), g=qaGrade(r), stt='';
+    if(qaHxAvail(hx.res)) stt=qaHxConc(hx.res)?qaBadge('ตรงกัน','#1a7a3c','#e6f9f0'):qaBadge('ไม่ตรงกัน','#c0392b','#fdecea');
+    else if(hx.res==='WAIT') stt=qaBadge('รอผล','#2471a3','#eaf2f8');
+    var note=(qaHxAvail(hx.res)&&!qaHxConc(hx.res))?'<input class="qe-inp" style="margin-top:6px;min-width:200px" placeholder="สาเหตุ เช่น sampling / อ่านผลเกิน" value="'+eh(hx.note||'')+'"'+(ro?' disabled':'')+' onchange="qaSet(\''+id+'\',\'hx\',\'note\',this.value)">':'';
+    return '<tr><td '+QA_TD+'><b style="color:#1a3a6e">'+eh(cytoDisp(r)||'-')+'</b></td><td '+QA_TD+'>'+eh(r.name||'-')+'</td><td '+QA_TD+'>'+eh(r.clinic||'-')+'</td>'+
+      '<td '+QA_TD+'>'+(fd(r.dr)||'—')+'</td><td '+QA_TD+'>'+qaBadge(QA_GRADE_LABEL[g]||g,qaIsHighGrade(g)?'#c0392b':'#d68910',qaIsHighGrade(g)?'#fdecea':'#fef5e7')+'</td>'+
+      '<td '+QA_TD+'>'+qaSelect(QA_HX_OPTS,hx.res,"qaSet('"+id+"','hx','res',this.value)",ro)+note+'</td>'+
+      '<td '+QA_TD+'><input type="date" class="qe-inp" style="min-width:140px" value="'+eh(hx.date||'')+'"'+(ro?' disabled':'')+' onchange="qaSet(\''+id+'\',\'hx\',\'date\',this.value)" aria-label="วันที่ผลชิ้นเนื้อ"></td>'+
+      '<td '+QA_TD+'>'+stt+'</td></tr>';
+  }).join('');
+  var table=list.length?'<table style="width:100%;border-collapse:collapse;min-width:900px"><thead><tr><th '+QA_TH+'>CYTO No.</th><th '+QA_TH+'>ชื่อ-สกุล</th><th '+QA_TH+'>คลินิก</th><th '+QA_TH+'>วันรายงานผล</th><th '+QA_TH+'>ผลเซลล์วิทยา</th><th '+QA_TH+'>ผลชิ้นเนื้อ</th><th '+QA_TH+'>วันที่ผลชิ้นเนื้อ</th><th '+QA_TH+'>สรุป</th></tr></thead><tbody>'+rows+'</tbody></table>'+qaMore(list.length,200)
+    :'<div style="text-align:center;padding:24px;color:#6b7a99">ไม่มีเคส HSIL+ / ASC-H / AGC ในช่วงนี้</div>';
+  return html+qaCard('🔬 เทียบผลเซลล์วิทยากับผลชิ้นเนื้อ',table,
+    '<b>ข้อกำหนด (CLIA 493.1274(c)(2), CAP CYP.07600):</b> เทียบผล HSIL, adenocarcinoma และมะเร็ง กับผลชิ้นเนื้อเมื่อมี และหาสาเหตุเมื่อไม่ตรงกัน · '+
+    'ถือว่า<b>ตรงกัน</b>เมื่อชิ้นเนื้อเป็น CIN 2 ขึ้นไป · ถ้าผลชิ้นเนื้อเป็นไม่พบรอยโรคหรือ CIN 1 ให้ระบุสาเหตุ (เช่น เก็บชิ้นเนื้อไม่ถึงรอยโรค หรืออ่านผลเกิน) · ขอผลชิ้นเนื้อจากคลินิกผู้ส่งตรวจ');
+}
+
+// ══ A3: ทบทวนผล Negative ย้อนหลัง 5 ปี ════════════════════════════
+var QA_LB_OPTS=[['','— ยังไม่ทบทวน —'],['OK','ทบทวนแล้ว ไม่พบความคลาดเคลื่อน'],['DISC','พบความคลาดเคลื่อน (แก้รายงาน + แจ้งแพทย์)'],['NA','ไม่พบสไลด์เดิม / ทบทวนไม่ได้']];
+function qaPriors(r){
+  var t=tatParse(r.dc)||qaDate(r); if(t==null) return [];
+  var nk=qaNameKey(r), pk=qaPhoneKey(r), min=t-1826*86400000;
+  return REC.filter(function(x){
+    if(x===r || x._id===r._id || !qaIsPap(x) || !qaIsNeg(x)) return false;
+    var tx=tatParse(x.dc)||qaDate(x); if(tx==null || tx>=t || tx<min) return false;
+    var byName=nk.length>=4 && qaNameKey(x)===nk, byPhone=pk && qaPhoneKey(x)===pk;
+    if(byName||byPhone){ qaTmp(x).match=byName?'ชื่อ':'เบอร์โทร'; return true; }
+    return false;
+  }).sort(function(a,b){ return (tatParse(b.dc)||0)-(tatParse(a.dc)||0); });
+}
+function qaLookbackStats(recs){
+  var idx=recs.filter(function(r){ return qaIsHighGrade(qaGrade(r)); });
+  var withP=[], done=[], disc=[];
+  idx.forEach(function(r){
+    var p=qaPriors(r); qaTmp(r).priors=p;
+    if(p.length){ withP.push(r); var lb=r.qa&&r.qa.lb; if(lb&&lb.res){ done.push(r); if(lb.res==='DISC') disc.push(r); } }
+  });
+  return {idx:idx,withP:withP,done:done,disc:disc};
+}
+function qaRenderLookback(){
+  var ro=isReadOnly(), st=qaLookbackStats(qaPeriodRecs());
+  var html=qaTiles([
+    {l:'เคส HSIL / มะเร็ง ในช่วงนี้',v:st.idx.length.toLocaleString(),s:qaPeriod().label},
+    {l:'มีผล Negative เดิมใน 5 ปี',v:st.withP.length.toLocaleString(),s:'ต้องทบทวน'},
+    {l:'ทบทวนแล้ว',v:st.done.length.toLocaleString(),s:'ค้าง '+(st.withP.length-st.done.length)+' เคส',col:st.withP.length?(st.done.length===st.withP.length?'#1a7a3c':'#d68910'):null},
+    {l:'พบความคลาดเคลื่อน',v:st.disc.length.toLocaleString(),s:'แก้รายงานและแจ้งแพทย์',col:st.disc.length?'#c0392b':null}
+  ]);
+  var list=st.idx.filter(qaSearchOk).sort(function(a,b){
+    var na=((qaTmp(a).priors||[]).length&&!(a.qa&&a.qa.lb&&a.qa.lb.res))?0:1, nb=((qaTmp(b).priors||[]).length&&!(b.qa&&b.qa.lb&&b.qa.lb.res))?0:1;
+    if(na!==nb) return na-nb; return (qaDate(b)||0)-(qaDate(a)||0);
+  });
+  var rows=list.slice(0,150).map(function(r){
+    var lb=(r.qa&&r.qa.lb)||{}, id=qaId(r), p=qaTmp(r).priors||[];
+    var pri=p.length?p.map(function(x){
+      return '<div style="font-size:12px;padding:2px 0">No.'+eh(cytoDisp(x)||'-')+' · เก็บ '+(fd(x.dc)||'—')+' · ผู้อ่าน '+eh(x.rn||'-')+' <span style="color:#93a1bb">(ตรงกันที่'+(qaTmp(x).match||'')+')</span></div>';
+    }).join(''):'<span style="color:#93a1bb;font-size:12px">ไม่มีผล Negative เดิมใน 5 ปี — ไม่ต้องทบทวน</span>';
+    var act=p.length?qaSelect(QA_LB_OPTS,lb.res,"qaSet('"+id+"','lb','res',this.value)",ro)+
+      '<input class="qe-inp" style="margin-top:6px;min-width:200px" placeholder="บันทึกผลทบทวน" value="'+eh(lb.note||'')+'"'+(ro?' disabled':'')+' onchange="qaSet(\''+id+'\',\'lb\',\'note\',this.value)">':'';
+    return '<tr><td '+QA_TD+'><b style="color:#1a3a6e">'+eh(cytoDisp(r)||'-')+'</b><div style="font-size:12px;color:#6b7a99">'+(fd(r.dr)||'')+'</div></td>'+
+      '<td '+QA_TD+'>'+eh(r.name||'-')+'<div style="font-size:12px;color:#6b7a99">'+eh(r.clinic||'')+'</div></td>'+
+      '<td '+QA_TD+'>'+qaBadge(QA_GRADE_LABEL[qaGrade(r)],'#c0392b','#fdecea')+'</td><td '+QA_TD+'>'+pri+'</td><td '+QA_TD+'>'+act+'</td></tr>';
+  }).join('');
+  var table=list.length?'<table style="width:100%;border-collapse:collapse;min-width:860px"><thead><tr><th '+QA_TH+'>CYTO No.</th><th '+QA_TH+'>ผู้ป่วย</th><th '+QA_TH+'>ผลปัจจุบัน</th><th '+QA_TH+'>ผล Negative เดิมที่ต้องทบทวน</th><th '+QA_TH+'>ผลการทบทวน</th></tr></thead><tbody>'+rows+'</tbody></table>'+qaMore(list.length,150)
+    :'<div style="text-align:center;padding:24px;color:#6b7a99">ไม่มีเคส HSIL / มะเร็ง ในช่วงนี้</div>';
+  return html+qaCard('⏪ ทบทวนผล Negative เดิมย้อนหลัง 5 ปี',table,
+    '<b>ข้อกำหนด (CLIA 493.1274(c)(3)):</b> เมื่อผลปัจจุบันเป็น HSIL, adenocarcinoma หรือมะเร็ง ให้ทบทวนสไลด์ Negative เดิมของผู้ป่วยในช่วง 5 ปี ถ้าพบความคลาดเคลื่อนที่มีผลต่อการรักษา ให้แจ้งแพทย์และออกรายงานฉบับแก้ไข · '+
+    'ระบบจับคู่ผู้ป่วยจาก<b>ชื่อ</b> (ตัดคำนำหน้า) หรือ<b>เบอร์โทร</b> — ถ้าตรงกันที่เบอร์โทรอย่างเดียว ให้ตรวจว่าเป็นคนเดียวกันจริง');
+}
+
+// ══ B3: แจ้งผลวิกฤต (HSIL+/มะเร็ง/AGC/ASC-H/HPV 16,18) ══════════════
+var QA_CR_HOW=[['','— วิธีแจ้ง —'],['โทรศัพท์','โทรศัพท์'],['LINE','LINE'],['ส่งผลด่วน','ส่งผลด่วนถึงคลินิก'],['อื่นๆ','อื่นๆ']];
+function qaCritTarget(){ var v=parseInt((document.getElementById('qa-crit-t')||{}).value,10); if(!v&&v!==0){ try{ v=parseInt(localStorage.getItem('cytopap_crit_target'),10); }catch(e){} } return (v||v===0)?v:1; }
+function qaCritStats(recs,target){
+  var cases=recs.filter(isHighRisk), done=[], inT=0;
+  cases.forEach(function(r){
+    var cr=r.qa&&r.qa.cr; if(!cr||!cr.date) return;
+    var d=tatParse(cr.date), e=tatParse(r.dr); qaTmp(r).crDays=(d!=null&&e!=null)?Math.round((d-e)/86400000):null;
+    done.push(r); if(qaTmp(r).crDays!=null && qaTmp(r).crDays<=target) inT++;
+  });
+  return {cases:cases,done:done,inT:inT};
+}
+function qaRenderCritical(){
+  var ro=isReadOnly(), target=qaCritTarget(), st=qaCritStats(qaPeriodRecs(),target);
+  var html=qaTiles([
+    {l:'เคสต้องแจ้งด่วน',v:st.cases.length.toLocaleString(),s:'HSIL+ / มะเร็ง / AGC / ASC-H / HPV 16,18'},
+    {l:'แจ้งแล้ว',v:st.done.length.toLocaleString(),s:'ยังไม่แจ้ง '+(st.cases.length-st.done.length)+' เคส',col:(st.cases.length-st.done.length)?'#c0392b':(st.cases.length?'#1a7a3c':null)},
+    {l:'แจ้งภายใน '+target+' วันหลังออกผล',v:qaPctStr(st.inT,st.done.length),s:st.inT+' จาก '+st.done.length+' เคสที่แจ้งแล้ว'}
+  ]);
+  var list=st.cases.filter(qaSearchOk).sort(function(a,b){
+    var da=(a.qa&&a.qa.cr&&a.qa.cr.date)?1:0, db=(b.qa&&b.qa.cr&&b.qa.cr.date)?1:0; if(da!==db) return da-db;
+    return (qaDate(b)||0)-(qaDate(a)||0);
+  });
+  var rows=list.slice(0,200).map(function(r){
+    var cr=(r.qa&&r.qa.cr)||{}, id=qaId(r), days=cr.date?qaTmp(r).crDays:null;
+    var g=qaGrade(r), what=g?QA_GRADE_LABEL[g]:'';
+    if(r.hr==='Detected'){ var gs=(r.hrGenos||[]).filter(function(x){return x==='16'||x==='18';}); if(gs.length) what+=(what?' · ':'')+'HPV '+gs.join(',');}
+    var stt=!cr.date?qaBadge('ยังไม่แจ้ง','#c0392b','#fdecea'):(days!=null&&days<=target?qaBadge('แจ้งแล้ว '+days+' วัน','#1a7a3c','#e6f9f0'):qaBadge('แจ้งแล้ว '+(days==null?'?':days)+' วัน (ช้า)','#d68910','#fef5e7'));
+    return '<tr><td '+QA_TD+'><b style="color:#1a3a6e">'+eh(cytoDisp(r)||'-')+'</b></td><td '+QA_TD+'>'+eh(r.name||'-')+'<div style="font-size:12px;color:#6b7a99">'+eh(r.clinic||'')+'</div></td>'+
+      '<td '+QA_TD+'>'+qaBadge(eh(what),'#c0392b','#fdecea')+'</td><td '+QA_TD+'>'+(fd(r.dr)||'—')+'</td>'+
+      '<td '+QA_TD+'><input type="date" class="qe-inp" style="min-width:140px" value="'+eh(cr.date||'')+'"'+(ro?' disabled':'')+' onchange="qaSet(\''+id+'\',\'cr\',\'date\',this.value)" aria-label="วันที่แจ้ง"></td>'+
+      '<td '+QA_TD+'><input class="qe-inp" style="min-width:150px" placeholder="ชื่อผู้รับแจ้ง" value="'+eh(cr.to||'')+'"'+(ro?' disabled':'')+' onchange="qaSet(\''+id+'\',\'cr\',\'to\',this.value)"></td>'+
+      '<td '+QA_TD+'>'+qaSelect(QA_CR_HOW,cr.how,"qaSet('"+id+"','cr','how',this.value)",ro)+'</td><td '+QA_TD+'>'+stt+'</td></tr>';
+  }).join('');
+  var ctl='<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px">เป้าหมาย: แจ้งภายใน <input id="qa-crit-t" type="number" min="0" max="14" class="qe-inp" style="width:70px" value="'+target+'" onchange="try{localStorage.setItem(\'cytopap_crit_target\',this.value)}catch(e){};renderQA()"> วันหลังออกผล</div>';
+  var table=list.length?'<table style="width:100%;border-collapse:collapse;min-width:940px"><thead><tr><th '+QA_TH+'>CYTO No.</th><th '+QA_TH+'>ผู้ป่วย</th><th '+QA_TH+'>ผลที่ต้องแจ้ง</th><th '+QA_TH+'>วันรายงานผล</th><th '+QA_TH+'>วันที่แจ้ง</th><th '+QA_TH+'>ผู้รับแจ้ง</th><th '+QA_TH+'>วิธีแจ้ง</th><th '+QA_TH+'>สถานะ</th></tr></thead><tbody>'+rows+'</tbody></table>'+qaMore(list.length,200)
+    :'<div style="text-align:center;padding:24px;color:#6b7a99">ไม่มีเคสที่ต้องแจ้งด่วนในช่วงนี้</div>';
+  return html+qaCard('📞 บันทึกการแจ้งผลวิกฤตถึงคลินิก',ctl+table,
+    '<b>ISO 15189:2022:</b> แล็บต้องมีขั้นตอนแจ้งผลที่มีความสำคัญเร่งด่วนและเก็บบันทึกการแจ้ง (วันที่ ผู้แจ้ง ผู้รับแจ้ง) · ใช้เกณฑ์เดียวกับป้าย ⚠ ในระบบ (HSIL, มะเร็ง, AGC, ASC-H, HPV 16/18) · '+
+    'เป้าหมายจำนวนวันเป็นนโยบายของแล็บ ปรับได้ด้านล่าง');
+}
+
+// ══ A4 + A5: สถิติรายผู้อ่าน และภาระงานต่อวัน ═══════════════════════
+function qaScreenerStats(recs){
+  var g={}, all=[];
+  recs.forEach(function(r){
+    if(!qaIsPap(r) || !r.cat) return;
+    var k=(r.rn||'').trim()||'(ไม่ระบุผู้อ่าน)'; (g[k]=g[k]||[]).push(r); all.push(r);
+  });
+  function calc(list){
+    var n=list.length, c={'ASC-US':0,'ASC-H':0,LSIL:0,HSIL:0,SCC:0,ADENO:0,AIS:0,AGC:0,ABN:0}, abn=0, ascusR=0, ascusP=0, rsDone=0, rsChg=0;
+    list.forEach(function(r){
+      var gr=qaGrade(r); if(gr){ abn++; c[gr]=(c[gr]||0)+1; }
+      if(gr==='ASC-US' && (r.hr==='Detected'||r.hr==='Nondetected')){ ascusR++; if(r.hr==='Detected') ascusP++; }
+      var rs=r.qa&&r.qa.rs; if(rs&&rs.sel&&rs.res){ rsDone++; if(rs.res!=='NEG') rsChg++; }
+    });
+    var asc=c['ASC-US']+c['ASC-H'], sil=c.LSIL+c.HSIL+c.SCC;
+    return {n:n,abn:abn,c:c,hsilPlus:c.HSIL+c.SCC+c.ADENO+c.AIS,ratio:sil?asc/sil:null,ascusR:ascusR,ascusP:ascusP,rsDone:rsDone,rsChg:rsChg};
+  }
+  var rows=Object.keys(g).map(function(k){ var s=calc(g[k]); s.name=k; return s; }).sort(function(a,b){ return b.n-a.n; });
+  return {rows:rows,total:calc(all)};
+}
+function qaWorkload(recs,limit){
+  var m={};
+  recs.forEach(function(r){
+    if(!qaIsPap(r) || !r.dr) return;
+    var k=(r.rn||'').trim()||'(ไม่ระบุผู้อ่าน)'; m[k]=m[k]||{}; m[k][r.dr]=(m[k][r.dr]||0)+1;
+  });
+  var rows=[], over=[];
+  Object.keys(m).forEach(function(k){
+    var days=Object.keys(m[k]), tot=0, mx=0, nOver=0;
+    days.forEach(function(d){ var v=m[k][d]; tot+=v; if(v>mx) mx=v; if(v>limit){ nOver++; over.push({name:k,date:d,n:v}); } });
+    rows.push({name:k,days:days.length,avg:days.length?tot/days.length:0,max:mx,over:nOver,tot:tot});
+  });
+  rows.sort(function(a,b){ return b.tot-a.tot; });
+  over.sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
+  return {rows:rows,over:over};
+}
+function qaWlLimit(){ var v=parseInt((document.getElementById('qa-wl')||{}).value,10); if(!v){ try{ v=parseInt(localStorage.getItem('cytopap_wl_limit'),10); }catch(e){} } return v>0?v:100; }
+function qaRatioCell(v){
+  if(v==null) return '<span style="color:#93a1bb">—</span>';
+  var col=(v>=0.4&&v<=3)?'#1a7a3c':(v<=5.1&&v>3?'#d68910':'#c0392b');
+  return '<b style="color:'+col+'">'+v.toFixed(2)+'</b>';
+}
+function qaRateCell(a,n,p90){
+  var p=qaPct(a,n); if(p==null) return '—';
+  var col=(p90!=null&&p>p90)?'#c0392b':'#1a3a6e';
+  return '<span style="color:'+col+';font-weight:700">'+(Math.round(p*100)/100).toFixed(2)+'%</span> <span style="color:#93a1bb;font-size:11px">('+a+')</span>';
+}
+function qaScreenerTable(st){
+  var b=(typeof BENCHMARK!=='undefined')?BENCHMARK:{ascus:{p90:11.7,median:4.9},lsil:{p90:5.1,median:2.5}};
+  function row(s,bold){
+    var td=bold?QA_TD.replace('style="','style="font-weight:800;background:#f7f9fd;border-top:2px solid #0d1b3e;'):QA_TD;
+    return '<tr><td '+td+'>'+eh(s.name)+'</td><td '+td.replace('style="','style="text-align:right;')+'>'+s.n.toLocaleString()+'</td>'+
+      '<td '+td+'>'+qaRateCell(s.abn,s.n,null)+'</td><td '+td+'>'+qaRateCell(s.c['ASC-US'],s.n,b.ascus.p90)+'</td><td '+td+'>'+qaRateCell(s.c.LSIL,s.n,b.lsil.p90)+'</td>'+
+      '<td '+td+'>'+qaRateCell(s.hsilPlus,s.n,null)+'</td><td '+td+'>'+qaRatioCell(s.ratio)+'</td>'+
+      '<td '+td+'>'+(s.ascusR?qaPctStr(s.ascusP,s.ascusR)+' <span style="color:#93a1bb;font-size:11px">('+s.ascusP+'/'+s.ascusR+')</span>':'—')+'</td>'+
+      '<td '+td+'>'+s.rsDone+' / <span style="color:'+(s.rsChg?'#c0392b':'#1a3a6e')+'">'+s.rsChg+'</span></td></tr>';
+  }
+  return '<table style="width:100%;border-collapse:collapse;min-width:900px"><thead><tr><th '+QA_TH+'>ผู้อ่าน (Reported by)</th><th '+QA_TH+'>จำนวน PAP</th><th '+QA_TH+'>ผิดปกติรวม</th>'+
+    '<th '+QA_TH+'>ASC-US<div style="font-weight:400;color:#93a1bb">P90 CAP '+b.ascus.p90+'%</div></th><th '+QA_TH+'>LSIL<div style="font-weight:400;color:#93a1bb">P90 '+b.lsil.p90+'%</div></th>'+
+    '<th '+QA_TH+'>HSIL ขึ้นไป</th><th '+QA_TH+'>ASC/SIL<div style="font-weight:400;color:#93a1bb">เกณฑ์ 0.4–3</div></th><th '+QA_TH+'>HPV+ ใน ASC-US</th><th '+QA_TH+'>Rescreen อ่านแล้ว / ผลเปลี่ยน</th></tr></thead><tbody>'+
+    st.rows.map(function(s){return row(s);}).join('')+row(Object.assign({name:'รวมทั้งแล็บ'},st.total),true)+'</tbody></table>';
+}
+function qaRenderScreeners(){
+  var recs=qaPeriodRecs(), st=qaScreenerStats(recs), limit=qaWlLimit(), wl=qaWorkload(recs,limit);
+  var t1=st.rows.length?qaScreenerTable(st):'<div style="text-align:center;padding:24px;color:#6b7a99">ไม่มีข้อมูล PAP ในช่วงนี้</div>';
+  var ctl='<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;flex-wrap:wrap">เพดานภาระงาน <input id="qa-wl" type="number" min="1" max="200" class="qe-inp" style="width:80px" value="'+limit+'" onchange="try{localStorage.setItem(\'cytopap_wl_limit\',this.value)}catch(e){};renderQA()"> สไลด์ต่อวัน (ทำงาน 8 ชม.)</div>';
+  var t2=wl.rows.length?'<table style="width:100%;border-collapse:collapse;min-width:620px"><thead><tr><th '+QA_TH+'>ผู้อ่าน</th><th '+QA_TH+'>วันที่ทำงาน</th><th '+QA_TH+'>สไลด์รวม</th><th '+QA_TH+'>เฉลี่ย/วัน</th><th '+QA_TH+'>สูงสุด/วัน</th><th '+QA_TH+'>วันที่เกินเพดาน</th></tr></thead><tbody>'+
+    wl.rows.map(function(w){ return '<tr><td '+QA_TD+'>'+eh(w.name)+'</td><td '+QA_TD+'>'+w.days+'</td><td '+QA_TD+'>'+w.tot.toLocaleString()+'</td><td '+QA_TD+'>'+w.avg.toFixed(1)+'</td>'+
+      '<td '+QA_TD+'><b style="color:'+(w.max>limit?'#c0392b':'#1a3a6e')+'">'+w.max+'</b></td><td '+QA_TD+'>'+(w.over?'<b style="color:#c0392b">'+w.over+' วัน</b>':'<span style="color:#1a7a3c">ไม่มี</span>')+'</td></tr>'; }).join('')+'</tbody></table>'+
+    (wl.over.length?'<div style="margin-top:12px;font-size:13px"><b style="color:#c0392b">วันที่เกินเพดาน:</b> '+wl.over.slice(0,40).map(function(o){ return eh(o.name)+' '+fd(o.date)+' ('+o.n+' สไลด์)'; }).join(' · ')+'</div>':'')
+    :'<div style="text-align:center;padding:24px;color:#6b7a99">ไม่มีข้อมูลในช่วงนี้</div>';
+  return qaCard('👩‍🔬 สถิติการอ่านผลรายผู้อ่าน เทียบค่ารวมของแล็บ',t1,
+    '<b>ข้อกำหนด (CLIA 493.1274(c)(6)):</b> เทียบผลการอ่านของผู้อ่านแต่ละคนกับค่ารวมของแล็บ · <b style="color:#c0392b">ตัวแดง</b> = สูงกว่าเปอร์เซ็นไทล์ที่ 90 ของ CAP หรือ ASC/SIL นอกช่วง 0.4–5.1 · '+
+    'สีส้ม = ASC/SIL สูงกว่า 3 ที่ Bethesda แนะนำ · ใช้ชื่อในช่อง "Reported by" ของแต่ละเคส')+
+    qaCard('📦 ภาระงานต่อวัน',ctl+t2,
+    '<b>ข้อกำหนด (CLIA 493.1274(d)):</b> ผู้อ่านคนหนึ่งอ่านได้ไม่เกิน 100 สไลด์ต่อ 24 ชม. (เป็นเพดาน ไม่ใช่เป้าหมาย) ถ้าทำงานน้อยกว่า 8 ชม. ให้คิดตามสัดส่วน = ชั่วโมง × 100 ÷ 8 · '+
+    'ระบบนับจาก<b>วันรายงานผล</b>ของแต่ละเคส (1 เคส ThinPrep = 1 สไลด์) จึงเป็นค่าประมาณ ถ้าอ่านหลายวันแล้วออกผลวันเดียว ตัวเลขจะสูงกว่าจริง');
+}
+
+// ══ C1: รายงาน QA ประจำปี ═════════════════════════════════════════
+function qaRenderReportTab(){
+  var p=qaPeriod();
+  return qaCard('🖨️ รายงานคุณภาพงานเซลล์วิทยา',
+    '<div style="font-size:14px;line-height:1.7;margin-bottom:14px">สร้างรายงานสรุปของ <b>'+p.label+'</b> (เลือกปีและเดือนด้านบน) ประกอบด้วยรายการสถิติตาม CAP CYP.07600, '+
+    'การกระจายผลวินิจฉัยเทียบเกณฑ์ CAP, TAT, Rescreen, Cyto-Histo, ทบทวนย้อนหลัง 5 ปี, แจ้งผลวิกฤต, สถิติรายผู้อ่าน และภาระงาน พร้อมช่องลงนาม</div>'+
+    '<button onclick="qaPrintReport()" style="background:#1a3a6e;color:#fff;border:0;border-radius:8px;padding:12px 20px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;min-height:44px">🖨️ เปิดรายงานเพื่อพิมพ์ / บันทึก PDF</button>',
+    'ใช้ประกอบการตรวจประเมิน ISO 15189 หรือรายงานผู้บริหาร · CAP กำหนดให้เก็บและประเมินสถิติเหล่านี้อย่างน้อยปีละครั้ง');
+}
+function qaPrintReport(){
+  var p=qaPeriod(), recs=qaPeriodRecs();
+  var pap=recs.filter(function(r){ return qaIsPap(r) && r.cat; });
+  var adq=recs.filter(function(r){ return qaIsPap(r) && r.adq; });
+  var unsat=adq.filter(function(r){ return r.adq==='Unsatisfactory'; }).length;
+  var sc=qaScreenerStats(recs), T=sc.total, rs=qaRescreenStats(recs), hx=qaHistoStats(recs), lb=qaLookbackStats(recs);
+  var crT=qaCritTarget(), cr=qaCritStats(recs,crT), wlLim=qaWlLimit(), wl=qaWorkload(recs,wlLim);
+  var b=(typeof BENCHMARK!=='undefined')?BENCHMARK:{};
+  // TAT
+  var tTarget=tatTarget(), td=[], tl=[];
+  recs.forEach(function(r){ if(r.examType==='biopsy'||!r.dr) return; var d=tatDays(r); if(d==null||d<0) return; td.push(d);
+    var v=tatParse(r.rcv), c=tatParse(r.dc), e=tatParse(r.dr); if(v!=null&&v>=c&&v<=e) tl.push(Math.round((e-v)/86400000)); });
+  var ts=tatStats(td,tTarget), tls=tl.length?tatStats(tl,tTarget):null;
+  var nilm=pap.filter(qaIsNeg).length, oth=pap.filter(function(r){return r.cat==='Other';}).length;
+
+  var S='border:1px solid #444;padding:4px 7px;font-size:10.5pt';
+  function tb(head,rows){ return '<table style="width:100%;border-collapse:collapse;margin:4px 0 10px"><thead><tr>'+head.map(function(h){return '<th style="'+S+';background:#eef1f6;text-align:left">'+h+'</th>';}).join('')+'</tr></thead><tbody>'+
+    rows.map(function(r){ return '<tr>'+r.map(function(c,i){ return '<td style="'+S+(i?';text-align:right':'')+'">'+c+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table>'; }
+  function h2(t){ return '<div style="font-size:12.5pt;font-weight:700;color:#1a3a6e;border-bottom:2px solid #1a3a6e;margin:12px 0 4px;padding-bottom:2px">'+t+'</div>'; }
+  function pc(a,n){ return n?(a*100/n).toFixed(2)+'%':'—'; }
+  function bm(k){ var x=b[k]; if(!x) return '—'; return (x.median!=null?'ค่ากลาง '+x.median+'%':'')+(x.p90!=null?' · P90 '+x.p90+'%':'') || '—'; }
+  var page='width:210mm;min-height:297mm;box-sizing:border-box;padding:14mm 14mm 12mm;background:#fff;color:#111;font-family:\'Leelawadee UI\',Tahoma,sans-serif;font-size:10.5pt;line-height:1.45';
+  var head='<div style="text-align:center;margin-bottom:6px"><div style="font-size:15pt;font-weight:800">รายงานคุณภาพงานเซลล์วิทยาปากมดลูก</div>'+
+    '<div style="font-size:11pt">'+eh(CFG.l1||'')+'</div><div style="font-size:11pt">ช่วงเวลา: '+p.label+' · จัดทำเมื่อ '+fd(thaiYMD())+'</div></div>';
+
+  var p1=head+h2('1. สถิติตาม CAP CYP.07600 / CLIA 493.1274(c)(5)')+
+    tb(['รายการ','จำนวน'],[
+      ['จำนวนเคส gynecologic cytology ที่ตรวจทั้งหมด (ราย PAP ที่มีผล)',pap.length.toLocaleString()],
+      ['จำนวนเคส Unsatisfactory',unsat+' ('+pc(unsat,adq.length)+')'],
+      ['เคส HSIL / adenocarcinoma / มะเร็ง ที่มีผลชิ้นเนื้อเทียบ',hx.hgAv.length+' จาก '+hx.hg.length],
+      ['เคสที่ผลเซลล์วิทยาและชิ้นเนื้อไม่ตรงกัน',String(hx.hgDisc.length)],
+      ['เคส Negative ที่อ่านซ้ำแล้วเปลี่ยนเป็น LSIL ขึ้นไป',String(rs.sil.length)],
+      ['จำนวนเคส Negative ที่อ่านซ้ำก่อนออกผล',rs.done.length+' จาก '+rs.pool.length+' ('+pc(rs.done.length,rs.pool.length)+')']
+    ])+
+    h2('2. การกระจายผลวินิจฉัย เทียบเกณฑ์ CAP')+
+    tb(['ผลตรวจ','จำนวน','อัตรา','เกณฑ์อ้างอิง CAP'],[
+      ['NILM (Negative)',nilm,pc(nilm,pap.length),'—'],
+      ['ASC-US',T.c['ASC-US'],pc(T.c['ASC-US'],pap.length),bm('ascus')],
+      ['LSIL',T.c.LSIL,pc(T.c.LSIL,pap.length),bm('lsil')],
+      ['ASC-H',T.c['ASC-H'],pc(T.c['ASC-H'],pap.length),bm('asch')],
+      ['HSIL',T.c.HSIL,pc(T.c.HSIL,pap.length),'—'],
+      ['SCC / Adenocarcinoma / AIS',T.c.SCC+T.c.ADENO+T.c.AIS,pc(T.c.SCC+T.c.ADENO+T.c.AIS,pap.length),'—'],
+      ['AGC',T.c.AGC,pc(T.c.AGC,pap.length),bm('agc')],
+      ['Other (Bethesda 2014)',oth,pc(oth,pap.length),'—'],
+      ['Unsatisfactory',unsat,pc(unsat,adq.length),'ค่ากลาง 1.4% · P95 6.2%'],
+      ['ASC/SIL ratio',T.ratio==null?'—':T.ratio.toFixed(2),'','Bethesda < 3 · CAP 0.4–5.1'],
+      ['HPV+ ใน ASC-US',T.ascusP+'/'+T.ascusR,T.ascusR?pc(T.ascusP,T.ascusR):'—','—']
+    ])+
+    h2('3. Turnaround Time (วันเก็บส่งตรวจ → วันรายงานผล)')+
+    tb(['ตัวชี้วัด','ค่า'],[
+      ['จำนวนเคส',ts.n.toLocaleString()],
+      ['มัธยฐาน / ค่าเฉลี่ย (วัน)',tatFmt(ts.median)+' / '+tatFmt(ts.mean,1)],
+      ['P90 (90% ของเคสออกผลภายใน, วัน)',tatFmt(ts.p90)],
+      ['ออกผลภายใน '+tTarget+' วัน (เกณฑ์ ≥ 90%)',ts.pct==null?'—':tatFmt(ts.pct,1)+'%'],
+      ['ช่วงในแล็บ รับ→ผล มัธยฐาน / P90 (วัน)',tls?tatFmt(tls.median)+' / '+tatFmt(tls.p90)+' ('+tl.length+' เคสที่มีวันรับ)':'ยังไม่มีข้อมูลวันรับตัวอย่าง']
+    ]);
+
+  var p2=h2('4. งานควบคุมคุณภาพ')+
+    tb(['รายการ','ผล'],[
+      ['Rescreen: เลือกอ่านซ้ำ / เคส Negative',rs.sel.length+' / '+rs.pool.length+' ('+pc(rs.sel.length,rs.pool.length)+', เกณฑ์ ≥ 10%)'],
+      ['Rescreen: อ่านซ้ำแล้ว / ผลเปลี่ยน',rs.done.length+' / '+rs.chg.length],
+      ['Cyto-Histo: มีผลชิ้นเนื้อ / ตรงกัน (CIN2+)',hx.av.length+' / '+hx.conc.length+' ('+pc(hx.conc.length,hx.av.length)+')'],
+      ['PPV ของ HSIL+ ต่อ CIN2+',pc(hx.hgConc.length,hx.hgAv.length)],
+      ['ทบทวนย้อนหลัง 5 ปี: ต้องทบทวน / ทบทวนแล้ว / พบความคลาดเคลื่อน',lb.withP.length+' / '+lb.done.length+' / '+lb.disc.length],
+      ['แจ้งผลวิกฤต: เคส / แจ้งแล้ว / ภายใน '+crT+' วัน',cr.cases.length+' / '+cr.done.length+' / '+cr.inT+' ('+pc(cr.inT,cr.done.length)+')']
+    ])+
+    h2('5. สถิติรายผู้อ่าน (CLIA 493.1274(c)(6))')+
+    tb(['ผู้อ่าน','PAP','ASC-US','LSIL','HSIL+','ASC/SIL','HPV+ ใน ASC-US'],
+      sc.rows.concat([Object.assign({name:'รวมทั้งแล็บ'},T)]).map(function(s){
+        return [eh(s.name),s.n,pc(s.c['ASC-US'],s.n),pc(s.c.LSIL,s.n),pc(s.hsilPlus,s.n),s.ratio==null?'—':s.ratio.toFixed(2),s.ascusR?pc(s.ascusP,s.ascusR):'—'];
+      }))+
+    h2('6. ภาระงาน (เพดาน '+wlLim+' สไลด์/วัน)')+
+    tb(['ผู้อ่าน','วันทำงาน','เฉลี่ย/วัน','สูงสุด/วัน','วันที่เกินเพดาน'],wl.rows.map(function(w){ return [eh(w.name),w.days,w.avg.toFixed(1),w.max,w.over]; }))+
+    '<div style="font-size:9pt;color:#555;margin-top:6px">อ้างอิง: CLIA 42 CFR 493.1274 · CAP Checklist CYP.07600 · ISO 15189:2022 ข้อ 5.5 d · CAP Q-Probes Gynecologic Cytology TAT (Arch Pathol Lab Med 1999;123:682-6) · เกณฑ์ CAP ของอัตราผลตรวจตามที่บันทึกในระบบ</div>'+
+    '<div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11pt">'+
+      '<div style="text-align:center;width:45%">ลงชื่อ ....................................................<br>ผู้จัดทำ<br>วันที่ ........./........./.........</div>'+
+      '<div style="text-align:center;width:45%">ลงชื่อ ....................................................<br>ผู้ตรวจสอบ / หัวหน้าห้องปฏิบัติการ<br>วันที่ ........./........./.........</div></div>';
+
+  printInPage('<div class="report-page" style="'+page+'">'+p1+'</div><div class="report-page" style="'+page+'">'+p2+'</div>',
+    'QA_Report_'+String(p.label).replace(/\s+/g,'_'));
 }
 
 // ─── FOLLOW-UP: สรุปผลผิดปกติที่ต้องติดตาม ─────────────
@@ -5478,7 +6443,7 @@ document.addEventListener('keydown',function(e){
   if(e.key!=='Enter') return;
   var t=e.target; if(!t) return;
   var fp=document.getElementById('page-form'); if(!fp||!fp.classList.contains('active')) return;
-  var order=['f-name','f-age','f-dc','f-dr','f-phone','f-cyto','f-clinic'];
+  var order=['f-name','f-age','f-dc','f-rcv','f-dr','f-phone','f-cyto','f-clinic'];
   var i=order.indexOf(t.id); if(i<0) return;
   if(t.id==='f-name'){ var ac=document.getElementById('name-ac'); if(ac&&ac.style.display==='block') return; }
   e.preventDefault();
